@@ -27,6 +27,8 @@ pub struct Meters {
     pub output: Meter,
     /// The microphone after input gain.
     pub gained: Meter,
+    /// What the gate listens to: the voice after the equalizer.
+    pub gate: Meter,
     /// The most noise cancellation took off the level of any 10 ms, in dB.
     pub removed_db: f32,
     /// The delay between the microphone and what is sent to the output, from the
@@ -68,6 +70,7 @@ pub(crate) struct Levels {
     pub input: Peak,
     pub output: Peak,
     pub gained: Peak,
+    pub gate: Peak,
     pub removed_db: Peak,
     /// The latest reading, not a peak.
     pub latency_ms: Value,
@@ -79,6 +82,7 @@ impl Levels {
             input: self.input.take(),
             output: self.output.take(),
             gained: self.gained.take(),
+            gate: self.gate.take(),
             removed_db: self.removed_db.take_value(),
             latency_ms: self.latency_ms.get(),
         }

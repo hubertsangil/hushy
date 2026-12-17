@@ -7,6 +7,7 @@ import "./app.css";
 import { dropdown, type Option } from "./dropdown";
 import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
+import { field } from "./field";
 import { meter, type Reading } from "./meter";
 
 /** Mirrors the engine's `State`. */
@@ -28,6 +29,8 @@ interface State {
   rate: number;
   tone: number;
   room: number;
+  gate_on: boolean;
+  gate: { threshold_db: number; attack_ms: number; hold_ms: number; release_ms: number };
   tone_curve: number[];
   mute: boolean;
   bypass: boolean;
@@ -37,8 +40,9 @@ interface State {
 
 type Command =
   | { type: "select_input" | "select_output"; value: string }
-  | { type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on"; value: boolean }
+  | { type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on" | "set_gate_on"; value: boolean }
   | { type: "set_gain" | "set_strength"; value: number }
+  | { type: "set_gate_threshold" | "set_gate_attack" | "set_gate_hold" | "set_gate_release"; value: number }
   | EqCommand
   | { type: "refresh" };
 
@@ -183,9 +187,55 @@ const showStrength = fader($("#strength"), {
   change: (value) => void send({ type: "set_strength", value }),
 });
 
+const showThreshold = fader($("#threshold"), {
+  name: "Threshold",
+  label: "Gate threshold",
+  min: -80,
+  max: 0,
+  step: 1,
+  fine: 0.5,
+  initial: -45,
+  format: (db) => `${db} dB`,
+  change: (value) => void send({ type: "set_gate_threshold", value }),
+});
+const showAttack = field($("#attack"), {
+  name: "Attack",
+  label: "Gate attack",
+  unit: "ms",
+  min: 0.1,
+  max: 100,
+  step: 1,
+  fine: 0.1,
+  initial: 3,
+  change: (value) => void send({ type: "set_gate_attack", value }),
+});
+const showHold = field($("#hold"), {
+  name: "Hold",
+  label: "Gate hold",
+  unit: "ms",
+  min: 0,
+  max: 1000,
+  step: 10,
+  fine: 1,
+  initial: 120,
+  change: (value) => void send({ type: "set_gate_hold", value }),
+});
+const showRelease = field($("#release"), {
+  name: "Release",
+  label: "Gate release",
+  unit: "ms",
+  min: 10,
+  max: 1000,
+  step: 10,
+  fine: 1,
+  initial: 150,
+  change: (value) => void send({ type: "set_gate_release", value }),
+});
+
 const noiseButton = $<HTMLButtonElement>("#noise-button");
 const gainOn = $("#gain-on");
 const noiseOn = $("#noise-on");
+const gateOn = $("#gate-on");
 
 const showEq = equalizer($("#eq"), (command) => void send(command));
 
@@ -195,9 +245,14 @@ function renderAdvanced(state: State, [title, sentence]: [string, string]) {
   if (!queued.size) {
     for (const show of showGain) show(state.gain_db, !state.gain_on);
     showStrength(state.strength, !state.noise);
+    showThreshold(state.gate.threshold_db, !state.gate_on);
+    showAttack(state.gate.attack_ms);
+    showHold(state.gate.hold_ms);
+    showRelease(state.gate.release_ms);
   }
   gainOn.setAttribute("aria-checked", String(state.gain_on));
   noiseOn.setAttribute("aria-checked", String(state.noise));
+  gateOn.setAttribute("aria-checked", String(state.gate_on));
   noiseButton.setAttribute("aria-pressed", String(state.noise));
   noiseButton.classList.toggle("primary", state.noise);
   noiseButton.querySelector("span")!.textContent = state.noise ? "Noise cancel on" : "Noise cancel off";
@@ -217,11 +272,16 @@ gainOn.addEventListener("click", () => {
   if (current) void send({ type: "set_gain_on", value: !current.gain_on });
 });
 
+gateOn.addEventListener("click", () => {
+  if (current) void send({ type: "set_gate_on", value: !current.gate_on });
+});
+
 // The level meters.
 
 const showInputLevel = meter($("#input-meter"), "Input", "No input", { scale: true });
 const showOutputLevel = meter($("#output-meter"), "Output", "Silent");
 const showGained = meter($("#gained-meter"), "Level", "No input", { label: "Level after gain" });
+const showGateLevel = meter($("#gate-meter"), "Level", "No input", { label: "Level into the gate" });
 const showRemoved = meter($("#removed-meter"), "Removed", "Nothing", {
   label: "Noise removed",
   floor: 0,
@@ -241,6 +301,7 @@ async function updateMeters() {
       input: Reading;
       output: Reading;
       gained: Reading;
+      gate: Reading;
       removed_db: number;
       latency_ms: number;
     }>("meters");
@@ -249,6 +310,7 @@ async function updateMeters() {
     showOutputLevel(running ? meters.output : null);
     showLevel(running ? meters.output : null);
     const gained = showGained(running ? meters.gained : null);
+    showGateLevel(running ? meters.gate : null);
     showRemoved(running ? { db: meters.removed_db, clipped: false } : null);
     const now = performance.now();
     if (!running || meters.output.db >= peak.db || now - peak.at > PEAK_MS) {
