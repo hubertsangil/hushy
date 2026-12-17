@@ -63,7 +63,7 @@ The primary user is the owner of the laptop. The user speaks in voice calls and 
 
 The tool has two parts. The audio engine, written in Rust, captures and processes the sound. The user interface, built with Tauri, shows the controls and sends the settings to the engine.
 
-The engine sends the processed signal to a virtual cable. The user selects the virtual cable as the microphone in each target application.
+The engine sends the processed signal to a virtual cable. On Windows, the installer installs the virtual cable and the tool makes it the default microphone. Target applications that use the default microphone need no change. In other target applications, and on macOS, the user selects the virtual cable as the microphone.
 
 ```mermaid
 flowchart LR
@@ -95,10 +95,12 @@ The user accepted the default hotkeys. The numeric ranges and other default valu
 - FR-01: The tool must show a list of all available microphones.
 - FR-02: The user must be able to select the input microphone and the output device.
 - FR-03: The tool must select the virtual cable as the default output, if it is installed.
-- FR-04: If the virtual cable is not installed, the tool must show installation instructions.
+- FR-04: If the virtual cable is not installed, the tool must show how to install it.
 - FR-05: The tool must save separate settings for each microphone.
 - FR-06: If the selected microphone disconnects, the tool must show a warning. It must not select a different microphone without approval.
 - FR-07: When that microphone connects again, the tool must start the processing again.
+- FR-08: On Windows, while the tool runs, the virtual cable microphone (CABLE Output) must be the default recording device and the default communications device.
+- FR-09: When the user quits the tool, it must restore the previous default devices. It must save them, so that it can also restore them after a sudden stop and a new start.
 
 ### 3.2 Processing chain
 
@@ -171,7 +173,7 @@ Components have no borders; a border shows only a selected state. The only typef
 - UI-06: The user must be able to use all controls with a keyboard.
 - UI-07: Color must not be the only indication of a state.
 - UI-08: Text must have a contrast ratio of 4.5:1 or more.
-- UI-09: The first start must guide the user to select a microphone and set up the virtual cable.
+- UI-09: The first start must guide the user to select a microphone. If the virtual cable is missing, it must also guide the user to set it up. It must tell the user to select CABLE Output in applications that do not use the default microphone.
 
 ## 5. Quality requirements
 
@@ -193,7 +195,7 @@ The user accepted the targets in this table. Measurements on the laptop and on t
 - PR-02: The tool must operate on macOS 27 on Apple silicon. The test computer is a MacBook Air with an M2 processor and 16 GB of memory.
 - PR-03: On macOS, the tool must ask for microphone permission.
 - PR-04: The tool must not require administrator rights in normal operation.
-- PR-05: The user installs VB-CABLE or BlackHole. The tool package does not include them.
+- PR-05: The Windows installer includes the unchanged VB-CABLE package and installs it if it is missing and the user agrees. This step needs administrator rights. The installer and the tool must show that VB-CABLE is a VB-Audio product and donationware, with a link to vb-cable.com. They must tell the user if a restart is necessary. On macOS, the user installs BlackHole.
 - PR-06: The user must turn off Equalizer APO for the microphone before normal use of the tool.
 - PR-07: The application must continue to run. If it stops, the target applications receive no sound.
 
@@ -203,6 +205,7 @@ The user accepted the targets in this table. Measurements on the laptop and on t
 - OS-02: The repository must have a README file with installation and build instructions for Windows and macOS.
 - OS-03: The repository must not contain personal data, local file paths or secret keys.
 - OS-04: The licenses of all dependencies must agree with the project license.
+- OS-05: The repository must not contain the VB-CABLE package. The build gets it from VB-Audio.
 
 ## 7. Delivery plan
 
@@ -213,7 +216,7 @@ The user must approve the software installations before the work starts. These a
 | 1 | Input, noise cancellation, virtual cable output, on/off switch | Discord receives clean sound. Latency is measured. |
 | 2 | Gain, EQ, meters | The user can tune the sound in the window. |
 | 3 | Gate, compressor, limiter | All processors operate without dropouts. |
-| 4 | Presets, test clip, tray, hotkeys, start with the computer | All Windows acceptance tests pass. |
+| 4 | Presets, test clip, tray, hotkeys, start with the computer, installer with VB-CABLE | All Windows acceptance tests pass. |
 | 5 | macOS build and tests on the MacBook Air of the user | All macOS acceptance tests pass. |
 | 6 | Open-source release | Requirements OS-01 through OS-04 are complete. |
 
@@ -239,6 +242,9 @@ The user must approve the software installations before the work starts. These a
 | The application stops | Other applications receive no sound | Restart the engine after an error and show a warning. |
 | Double processing with Equalizer APO | The voice sounds unnatural | Tell the user to turn off APO for the microphone. |
 | Bluetooth hands-free microphone | Sound quality is low | Show a warning for this device type. |
+| The tool stops suddenly while the virtual cable is the default microphone | Applications that use the default microphone receive no sound. | Restore the previous default devices at the next start (FR-09). |
+| Windows has no documented interface to set the default device | A Windows update can stop FR-08. | Tell the user to select CABLE Output if the change fails. |
+| Some organizations need a paid VB-CABLE license | Distribution to them breaks the license terms. | Read the VB-Audio license terms before the release. |
 | macOS security controls | The application does not open on a different Mac | Sign and notarize the application before distribution. |
 
 ## 10. Decisions and open items
@@ -251,6 +257,7 @@ The user must approve the software installations before the work starts. These a
 | OI-02 | Which Mac is available for tests? | MacBook Air, M2, 16 GB, macOS 27 |
 | OI-03 | Are the default hotkeys and the targets in section 5 acceptable? | Yes, for now |
 | OI-04 | Will other persons receive the tool? | Yes. The project becomes open source. |
+| OI-08 | Does the tool process the sound on the microphone device, without a virtual cable? | No. This needs a Windows audio processing object, which is fragile on devices of other vendors, and macOS has no known equivalent. The tool keeps the virtual cable and makes its setup automatic. |
 
 ### 10.2 Open items
 
@@ -259,3 +266,4 @@ The user must approve the software installations before the work starts. These a
 | OI-05 | Which license does the project use? MIT is the proposal. |
 | OI-06 | Will the project supply a signed macOS application? This needs a paid Apple developer account. |
 | OI-07 | Must the tool operate on older macOS versions or on Intel Macs? |
+| OI-09 | Can the macOS package include BlackHole and set it as the default microphone? |
