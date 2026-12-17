@@ -1,0 +1,71 @@
+---
+name: hushy-design
+description: Hushy design system (tokens, components, states, screens). Use when building, changing or reviewing anything visible in the app - window UI, a component, styling, theme, tray popup or icon, or on-screen text.
+---
+
+# Hushy design system
+
+Black and white, Geist set tight, depth from gray steps. Source of truth: the Penpot file **Hushy - Desktop App** (pages: Page 1 with tokens and logo, Components, Screens). [`tokens.css`](tokens.css) and [`screens/`](screens/) are copies of it for when Penpot is not connected; where Penpot differs, Penpot wins and the copies get updated.
+
+## Build order
+
+1. Open the matching image in [`screens/`](screens/) and the component's entry in [`components.md`](components.md). Both read before writing markup.
+2. Reuse an existing component. A new one is assembled from the rules below and added to `components.md`.
+3. Style with the semantic variables from `tokens.css` (`--bg-*`, `--text-*`, `--action-*`, `--meter-*`, `--focus-ring`, `--border-*`). The raw `--color-*` steps are for theme definitions only, so that both themes work.
+4. Done when the result passes every item under [Check](#check), in dark and light.
+
+## Rules
+
+**Color.** Monochrome. Inversion is the only emphasis: `--action-bg` with `--action-text` means *on*, *selected*, or the one primary action of a view.
+
+**Depth.** Three flat steps: `--bg-canvas` (window) → `--bg-surface` (panels, bars, cards) → `--bg-raised` (controls, fields, menus, dialogs). A control takes a step that differs from its container, so the secondary button inside a raised dialog uses `--bg-surface`. No shadows or gradients.
+
+**Borders.** A 1 px `--border-strong` border means *selected*. The focus ring is 2 px `--focus-ring`, 3 px outside the control (`outline: var(--border-thick) solid var(--focus-ring); outline-offset: 3px`). The 1 px `--border-subtle` line appears only as a divider (title bar, menu sections, EQ grid). Everything else is borderless.
+
+**State.** Every state reads without color or brightness: a changed label (Mute → Muted), a `!` with a sentence, a slash, a check mark, or a changed shape.
+
+**Type.** Geist only, through the `.type-*` classes, which carry the negative tracking. Bundle the font files with the app: Hushy makes no network requests. `label` (13/500) is for control text, `body` (13/400) for sentences, `caption` (11) for field names and scales, `headline` for the one status line of a view, `title` for section and dialog headings.
+
+**Text contrast.** `--text-primary` and `--text-secondary` pass 4.5:1 on all three backgrounds in both themes. `--text-disabled` does not (about 2:1 to 2.7:1): use it for disabled controls and inactive graphics, never for text someone needs to read.
+
+**Spacing and shape.** Spacing from `--space-*`. Radius: 12 panels, dialogs and window; 8 controls; 6 items nested inside an 8 control with a 2-4 px inset; 4 small fields, thumbs and tooltips; full for toggles.
+
+**Icons.** 16 px line icons, 1.4 stroke, `currentColor`. The mic mesh comes from the brand kit and follows `brand/GUIDE.md`.
+
+**Voice.** Sentence case, plain words. A status is a short headline without a period, then one line saying what it means and what to do: "Microphone muted" / "Apps hear silence. Press Ctrl+Alt+M to unmute". Warnings start with `!`. Values always carry units (`+6.0 dB`, `120 ms`, `80%`, `3:1`). Hotkeys are `Ctrl+Alt+N` in text, `Ctrl + Alt + N` on keycaps, `Control+Option+N` on macOS.
+
+## Layout
+
+The window is 960 × 640. A 43 px title bar plus 1 px divider holds the mark and name (left), the Simple/Advanced switch (center, main views only), then test, settings, minimize and close (right). Sub-views (Setup, Test, Settings) show their name beside "Hushy" and replace the switch and tools with a Done button. Page margin is 16 in the main views and 48 in Settings and Test.
+
+- **Simple view:** input meter and gain fader left, mic mesh and status centered, output meter right, bottom bar with microphone, preset, Mute and Bypass.
+- **Advanced view:** selectors and the three main buttons on top, EQ panel, then six equal strips in processing order (Input gain, Noise, Gate, Compressor, Limiter, Output).
+
+Microphone selector, preset selector and meters stay visible in both.
+
+## Behavior
+
+| Input | Result |
+| --- | --- |
+| Drag a fader | Value changes live; Shift gives fine steps |
+| Scroll over a fader | 0.5 dB steps, or 1 for other units |
+| Drag an EQ point | Sets frequency and gain; scroll over it sets Q |
+| Double-click a control | Restores its default |
+| Click a value | Type an exact number; Enter applies, Esc cancels |
+| Tab and arrow keys | Reach and change every control |
+| Click the mesh | Toggles noise cancellation |
+| Close window | Audio keeps running; Hushy stays in the tray |
+
+Meters update 30 times a second and the peak line holds 1 s. While noise cancelling is on, mesh dot brightness follows the input level. Setting changes apply at once.
+
+## Not yet designed
+
+Light theme screens (derive from the semantic variables), the control that switches theme, hover, pressed and disabled states, motion, and the macOS window controls. Choose the quietest option that obeys the rules above, record it here, and tell the user it was a choice.
+
+## Check
+
+- Only semantic variables and `.type-*` classes; no literal colors or font settings.
+- One inverted primary action at most, besides controls that are on.
+- Every state readable in grayscale with labels and shapes alone.
+- Every control reachable by keyboard with a visible focus ring, with an accessible name.
+- Compared side by side with its image in `screens/`.

@@ -1,0 +1,66 @@
+# Components
+
+Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`.
+
+## Buttons and switches
+
+| Component | Size | Off / default | On / primary | Notes |
+| --- | --- | --- | --- | --- |
+| Button | h 40 (32 in title bar), radius 8, label type | `--bg-raised`, `--text-primary` | `--action-bg`, `--action-text` | Icon 16 at x 20, text 10 after it |
+| Mute / Bypass | 112 × 40 | "Mute", "Bypass" | "Muted" (mic-off icon), "Bypassed" | `aria-pressed` |
+| Noise button (Advanced) | 144 × 40 | | "Noise cancel on" with mesh glyph | |
+| Small button | 56 × 28, radius 6, caption | `--bg-raised` | | Preset row Delete |
+| Text action | caption | `--text-secondary`, no fill | | Duplicate, Rename |
+| Toggle | 36 × 20, full; knob 14, inset 3 | track `--bg-raised`, knob `--text-secondary` left | track `--action-bg`, knob `--action-text` right | `role="switch"` |
+| Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced 200 wide; Raw/Processed; EQ filter type (h 28, inset 2, track `--bg-canvas`) |
+| Play button | circle 64 | | `--action-bg` | Test clip |
+
+## Fields and menus
+
+| Component | Spec |
+| --- | --- |
+| Dropdown | 240 × 40, radius 8, `--bg-raised`; caption label over label-type value at x 12; chevron right, `--text-secondary`. A missing device reads `! USB Microphone (missing)` |
+| Menu | 240 wide, radius 8, `--bg-raised`, caption heading; rows 232 × 34, radius 6, inset 4; highlighted row `--bg-surface`; check mark on the current item |
+| Value field | 132 × 20, radius 4, `--bg-raised`; caption name left (`--text-secondary`), value right |
+| Keycap | 156 × 32, radius 6, `--bg-raised`; recording: inverted with "Press new keys…". Unavailable key: `!` sentence under the list |
+| Selectable row | radius 8 (preset, h 48) or 12 (microphone, 600 × 72); selected: `--bg-raised` plus 1 px `--border-strong`, and a filled radio or "In use"; unselected microphone row: `--bg-surface` |
+| Radio | circle 18, 1 px `--text-primary` ring; selected adds a 10 dot |
+
+## Audio controls
+
+| Component | Spec |
+| --- | --- |
+| Fader (vertical) | track 4 wide, radius 2, `--meter-track`; fill `--meter-fill`; thumb 28 × 14, radius 4, with a 16 × 2 line in `--action-text`; value below in label type; zero tick 24 × 2 `--border-strong` |
+| Level meter (vertical) | 8 wide, radius 4; track `--meter-track`, level `--meter-fill`, peak line 8 × 2; scale 0 / -24 / -60; reading below |
+| Level meter (horizontal) | 8 high, radius 4 (tray, setup rows) |
+| Meter readings | dB value, `Clipping` (with an inverted `!` box above the meter), `No input`, `Silent` |
+| EQ graph | grid 1 px `--border-subtle`, ±12 dB, log frequency 50 Hz to 10 kHz labels; curve `--text-primary`; points 18 circle, `--bg-raised` with 1 px ring and band number; active point inverted with a 30 ring; tooltip 172 × 24, radius 4, inverted: `6.0 kHz  -7.0 dB  Q 0.71` |
+| Processor strip | 148 × 292, radius 12, `--bg-surface`; label-type name and toggle on top; faders and meters; value fields at the bottom |
+| Waveform | bars 4 wide, radius 2, 8 pitch; played `--text-primary`, unplayed `--text-disabled`; 2 px playhead |
+
+## Mic mesh
+
+The hero control on the Simple view: a 300 circle in `--bg-surface` holding the `full` brand symbol (37 dots) at 269, centered. It is a button (`aria-pressed`, toggles noise cancellation) with the status headline 22 below.
+
+| State | Dots | Extra | Headline |
+| --- | --- | --- | --- |
+| Noise cancelling on | `--text-primary` | brightness follows input | Noise cancelling on |
+| Noise cancelling off | `--text-disabled` | | Noise cancelling off |
+| Bypass | `--text-disabled` | | Bypass on |
+| Muted | `--text-disabled` | 45° slash: 8 wide `--text-primary`, radius 4, over a 20 wide `--bg-surface` halo, 272 long | Microphone muted |
+| Mic disconnected | `--text-disabled` | | Microphone disconnected |
+| No virtual cable | `--text-disabled` | primary button "Set up cable" | Virtual cable not found |
+
+## Surfaces
+
+| Component | Spec |
+| --- | --- |
+| Bottom bar | 928 × 84, radius 12, `--bg-surface`, 16 padding |
+| Card / panel | radius 12, `--bg-surface`; `title` heading above it in Settings |
+| Dialog | 360 wide, radius 12, `--bg-raised`, 24 padding; `title` question, `--text-secondary` consequence; buttons 96 × 40 right: Cancel (`--bg-surface`), confirm (primary) |
+| Tray popup | 320 × 420, radius 12, `--bg-surface`; inverted 288 × 72 noise card; Mute and Bypass 138 × 40; input level; preset rows h 32 with check; divider; Open Hushy, Quit |
+| Setup step | three 20 × 4 progress marks and "Step n of 3", centered headline and sentence, 600 wide content, Back bottom left, primary bottom right (160 × 40) |
+
+## Tray icon
+
+7-dot mesh from `brand/kit/tray/` for **on**. Muted adds a slash, bypass draws the dots as outlines, error adds a `!` badge (`tray-icons.png`). The brand kit holds only the **on** drawing; the other three still need exporting.
