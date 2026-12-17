@@ -1,7 +1,7 @@
 //! Carries audio from the capture callback to the playback callback.
 //! Audio is mono in between: input channels are averaged, output channels get copies.
-//! Input gain, noise cancellation, the equalizer and room run on the capture side,
-//! in that order, unless bypassed.
+//! Input gain, noise cancellation, the equalizer, the gate and room run on the
+//! capture side, in that order, unless bypassed.
 //! Mute comes last, on the playback side, so that nothing gets past it.
 
 use std::sync::Arc;
@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 use crate::controls::{Controls, Ramp, Value};
 use crate::drift::DriftReader;
 use crate::eq::Equalizer;
+use crate::gate::NoiseGate;
 use crate::meters::Levels;
 use crate::noise::{DELAY_SECONDS, NoiseFilter};
 use crate::room::Room;
@@ -31,6 +32,7 @@ pub(crate) fn pipe(
     let mut drift = DriftReader::new(rate, cushion);
     let mut filter = NoiseFilter::new(rate, controls.clone(), levels.clone());
     let mut eq = Equalizer::new(rate, controls.clone());
+    let mut gate = NoiseGate::new(rate, controls.clone(), levels.clone());
     let mut room = Room::new(rate, controls.clone());
     let volume = |muted: bool| if muted { 0.0 } else { 1.0 };
     let started_muted = controls.mute.load(Ordering::Relaxed);
@@ -55,13 +57,14 @@ pub(crate) fn pipe(
         let target = target_gain(&settings);
         let mut loudest = 0.0_f32;
         eq.update();
+        gate.update();
         room.update();
         for frame in data.chunks_exact(channels) {
             let mono = frame.iter().sum::<f32>() / channels as f32 * gain.next(target);
             loudest = loudest.max(mono.abs());
             // Full only if playback stalled; dropping the sample is all we can do.
             filter.push(mono, &mut |s| {
-                let _ = producer.push(room.process(eq.process(s)));
+                let _ = producer.push(room.process(gate.process(eq.process(s))));
             });
         }
         input_levels.gained.raise(loudest);

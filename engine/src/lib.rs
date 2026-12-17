@@ -5,6 +5,7 @@ mod default_mic;
 mod devices;
 mod drift;
 mod eq;
+mod gate;
 mod guard;
 mod meters;
 mod noise;
@@ -17,6 +18,7 @@ mod windows_mics;
 
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 pub use eq::{Band, FilterType};
+pub use gate::Gate;
 pub use meters::{Meter, Meters};
 pub use system::SystemDevices;
 
@@ -54,6 +56,16 @@ pub enum Command {
     SetTone(f32),
     /// The voice pad's room sound, 0 to 100 percent.
     SetRoom(f32),
+    /// Turns the gate on or off, keeping its values.
+    SetGateOn(bool),
+    /// The level under which the gate closes, -80 to 0 dBFS.
+    SetGateThreshold(f32),
+    /// How long the gate takes to open, 0.1 to 100 ms.
+    SetGateAttack(f32),
+    /// How long the gate stays open after the sound drops, 0 to 1000 ms.
+    SetGateHold(f32),
+    /// How long the gate takes to close, 10 to 1000 ms.
+    SetGateRelease(f32),
     /// Leaves tone, room and bands out while true, to compare. Not remembered.
     SetCompare(bool),
     /// Sends silence instead of the microphone, whatever else is on.
@@ -96,6 +108,8 @@ pub struct State {
     /// What the bands and tone do to each frequency, in dB, from 20 Hz to 20 kHz
     /// evenly spaced in pitch: the curve to draw, whether or not they are on.
     pub eq_curve: Vec<f32>,
+    pub gate_on: bool,
+    pub gate: Gate,
     pub tone: f32,
     pub room: f32,
     /// The filters the tone comes to, and the sample rate they run at: with the
@@ -168,6 +182,8 @@ impl Engine {
         engine.state.gain_on = saved.gain_on;
         engine.state.eq_on = saved.eq_on;
         engine.state.eq = saved.eq.map(Band::in_range);
+        engine.state.gate_on = saved.gate_on;
+        engine.state.gate = saved.gate.in_range();
         engine.state.tone = tone_in_range(saved.tone);
         engine.state.room = room_in_range(saved.room);
         engine.apply_controls();
@@ -221,6 +237,11 @@ impl Engine {
                     *band = eq::default_bands()[index];
                 }
             }),
+            Command::SetGateOn(on) => self.tune(|state| state.gate_on = on),
+            Command::SetGateThreshold(db) => self.tune_gate(|gate| gate.threshold_db = db),
+            Command::SetGateAttack(ms) => self.tune_gate(|gate| gate.attack_ms = ms),
+            Command::SetGateHold(ms) => self.tune_gate(|gate| gate.hold_ms = ms),
+            Command::SetGateRelease(ms) => self.tune_gate(|gate| gate.release_ms = ms),
             Command::SetTone(tone) => self.tune(|state| state.tone = tone_in_range(tone)),
             Command::SetRoom(room) => self.tune(|state| state.room = room_in_range(room)),
             Command::SetCompare(on) => self.tune(|state| state.compare = on),
@@ -237,6 +258,13 @@ impl Engine {
         if self.settings() != before {
             self.save();
         }
+    }
+
+    fn tune_gate(&mut self, change: impl FnOnce(&mut Gate)) {
+        self.tune(|state| {
+            change(&mut state.gate);
+            state.gate = state.gate.in_range();
+        });
     }
 
     pub fn state(&self) -> State {
@@ -279,6 +307,8 @@ impl Engine {
             gain_on: self.state.gain_on,
             eq_on: self.state.eq_on,
             eq: self.state.eq,
+            gate_on: self.state.gate_on,
+            gate: self.state.gate,
             tone: self.state.tone,
             room: self.state.room,
             previous_mics: self.previous_mics.clone(),
@@ -361,6 +391,10 @@ impl Engine {
         for (control, &band) in self.controls.eq.iter().zip(&state.eq) {
             control.set(band);
         }
+        self.controls
+            .gate_on
+            .store(state.gate_on, Ordering::Relaxed);
+        self.controls.gate.set(state.gate);
         self.controls.tone.set(state.tone);
         self.controls.room.set(state.room);
         self.controls

@@ -916,11 +916,14 @@ main {
 
 /* Only the output's level is also given as a number. */
 #gained-meter .meter-reading,
+#gate-meter .meter-reading,
 #removed-meter .meter-reading {
   display: none;
 }
 
 #gained-meter,
+#gate-meter,
+#threshold,
 #removed-meter,
 #strength,
 #strip-gain {
@@ -939,6 +942,19 @@ main {
 
 .field span:first-child {
   color: var(--text-secondary);
+}
+
+.field input {
+  width: 72px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  font-size: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: text;
 }
 
 #send-to .dropdown {
