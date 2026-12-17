@@ -32,7 +32,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use controls::Controls;
 use meters::Levels;
-use settings::Settings;
+use settings::{Settings, Tuning};
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
@@ -173,6 +173,9 @@ pub struct Engine {
     crashed: bool,
     /// The default microphones Hushy replaced, until they are put back.
     previous_mics: Option<DefaultMics>,
+    /// The chosen microphone's file could not be written, so its tuning is
+    /// kept in the settings file until it can.
+    tuning_unsaved: bool,
 }
 
 impl Engine {
@@ -196,28 +199,64 @@ impl Engine {
             panicked: Arc::default(),
             crashed: false,
             previous_mics: None,
+            tuning_unsaved: false,
         };
         let saved = Settings::load(&engine.settings_dir);
+        let mic = saved.input.as_ref().map(|mic| mic.id.as_str());
+        // A tuning kept beside a chosen microphone is newer than its own file.
+        engine.tuning_unsaved = mic.is_some() && saved.tuning.is_some();
+        let tuning = match saved.tuning {
+            Some(tuning) if engine.tuning_unsaved => Some(tuning),
+            kept => mic
+                .and_then(|mic| settings::load_tuning(&engine.settings_dir, mic))
+                .or(kept),
+        };
+        engine.use_tuning(tuning.unwrap_or_default());
         engine.state.input = saved.input;
         engine.state.output = saved.output;
         engine.previous_mics = saved.previous_mics;
-        engine.state.noise = saved.noise;
         engine.state.mute = saved.mute;
-        engine.state.strength = strength_in_range(saved.strength);
-        engine.state.gain_db = gain_in_range(saved.gain_db);
-        engine.state.gain_on = saved.gain_on;
-        engine.state.eq_on = saved.eq_on;
-        engine.state.eq = saved.eq.map(Band::in_range);
-        engine.state.gate_on = saved.gate_on;
-        engine.state.gate = saved.gate.in_range();
-        engine.state.compressor_on = saved.compressor_on;
-        engine.state.compressor = saved.compressor.in_range();
-        engine.state.limiter_on = saved.limiter_on;
-        engine.state.limiter = saved.limiter.in_range();
-        engine.state.tone = tone_in_range(saved.tone);
-        engine.state.room = room_in_range(saved.room);
         engine.apply_controls();
         engine
+    }
+
+    /// Takes a remembered tuning, keeping each value in its range.
+    fn use_tuning(&mut self, tuning: Tuning) {
+        let state = &mut self.state;
+        state.noise = tuning.noise;
+        state.strength = strength_in_range(tuning.strength);
+        state.gain_db = gain_in_range(tuning.gain_db);
+        state.gain_on = tuning.gain_on;
+        state.eq_on = tuning.eq_on;
+        state.eq = tuning.eq.map(Band::in_range);
+        state.gate_on = tuning.gate_on;
+        state.gate = tuning.gate.in_range();
+        state.compressor_on = tuning.compressor_on;
+        state.compressor = tuning.compressor.in_range();
+        state.limiter_on = tuning.limiter_on;
+        state.limiter = tuning.limiter.in_range();
+        state.tone = tone_in_range(tuning.tone);
+        state.room = room_in_range(tuning.room);
+    }
+
+    fn tuning(&self) -> Tuning {
+        let state = &self.state;
+        Tuning {
+            noise: state.noise,
+            strength: state.strength,
+            gain_db: state.gain_db,
+            gain_on: state.gain_on,
+            eq_on: state.eq_on,
+            eq: state.eq,
+            gate_on: state.gate_on,
+            gate: state.gate,
+            compressor_on: state.compressor_on,
+            compressor: state.compressor,
+            limiter_on: state.limiter_on,
+            limiter: state.limiter,
+            tone: state.tone,
+            room: state.room,
+        }
     }
 
     pub fn send(&mut self, command: Command) {
@@ -225,6 +264,16 @@ impl Engine {
             Command::SelectInput(id) => {
                 self.list_devices();
                 self.state.input = find(&self.state.inputs, &id);
+                // A microphone with no tuning of its own keeps the one in use.
+                if let Some(tuning) = self
+                    .state
+                    .input
+                    .as_ref()
+                    .and_then(|mic| settings::load_tuning(&self.settings_dir, &mic.id))
+                {
+                    self.use_tuning(tuning);
+                    self.apply_controls();
+                }
                 self.restart();
                 self.save();
             }
@@ -290,12 +339,15 @@ impl Engine {
     }
 
     fn tune(&mut self, change: impl FnOnce(&mut State)) {
-        let before = self.settings();
+        let before = (self.settings(), self.tuning());
         change(&mut self.state);
         self.apply_controls();
         // Bypass alone changes nothing that is remembered.
-        if self.settings() != before {
-            self.save();
+        if self.tuning() != before.1 {
+            self.save_tuning();
+        }
+        if self.settings() != before.0 {
+            self.save_settings();
         }
     }
 
@@ -343,33 +395,48 @@ impl Engine {
         self.restore_default_mic();
     }
 
+    /// Saves the chosen devices and the tuning of the chosen microphone.
     fn save(&mut self) {
-        if let Err(error) = self.settings().save(&self.settings_dir) {
+        self.save_tuning();
+        self.save_settings();
+    }
+
+    fn save_settings(&mut self) {
+        let saved = self.settings().save(&self.settings_dir);
+        self.warn_unsaved(saved);
+    }
+
+    /// With no microphone chosen, the tuning is saved with the devices instead.
+    /// Until it can be, the tuning is kept in the settings file: save those after.
+    fn save_tuning(&mut self) {
+        let Some(mic) = &self.state.input else {
+            return;
+        };
+        let saved = settings::save_tuning(&self.settings_dir, mic, &self.tuning());
+        let was_unsaved = std::mem::replace(&mut self.tuning_unsaved, saved.is_err());
+        self.warn_unsaved(saved);
+        // The copy in the settings file is no longer needed.
+        if was_unsaved && !self.tuning_unsaved {
+            self.save_settings();
+        }
+    }
+
+    fn warn_unsaved(&mut self, saved: std::io::Result<()>) {
+        if let Err(error) = saved {
             self.state.warning = Some(format!("Could not save settings: {error}"));
         }
     }
 
     fn settings(&self) -> Settings {
-        Settings {
-            input: self.state.input.clone(),
-            output: self.state.output.clone(),
-            noise: self.state.noise,
-            mute: self.state.mute,
-            strength: self.state.strength,
-            gain_db: self.state.gain_db,
-            gain_on: self.state.gain_on,
-            eq_on: self.state.eq_on,
-            eq: self.state.eq,
-            gate_on: self.state.gate_on,
-            gate: self.state.gate,
-            compressor_on: self.state.compressor_on,
-            compressor: self.state.compressor,
-            limiter_on: self.state.limiter_on,
-            limiter: self.state.limiter,
-            tone: self.state.tone,
-            room: self.state.room,
-            previous_mics: self.previous_mics.clone(),
-        }
+        let input = self.state.input.clone();
+        let tuning = (input.is_none() || self.tuning_unsaved).then(|| self.tuning());
+        Settings::new(
+            input,
+            self.state.output.clone(),
+            self.state.mute,
+            self.previous_mics.clone(),
+            tuning,
+        )
     }
 
     /// The default microphone follows the output: the cable's microphone end while
@@ -424,7 +491,7 @@ impl Engine {
         match default_mic::restore(self.devices.as_ref(), &cable, &mut self.previous_mics) {
             Ok(()) if remembered => {
                 self.state.default_mic = false;
-                self.save();
+                self.save_settings();
             }
             Ok(()) => {}
             // Kept, to try again at the next change or start.
