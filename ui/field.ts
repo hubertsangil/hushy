@@ -9,6 +9,8 @@ export interface FieldOptions {
   step: number;
   fine: number;
   initial: number;
+  /** How the value reads; the number and the unit by default. */
+  format?: (value: number) => string;
   change: (value: number) => void;
 }
 
@@ -19,12 +21,13 @@ export interface FieldOptions {
  */
 export function field(root: HTMLElement, options: FieldOptions) {
   const { name, label, unit, min, max, step, fine, initial, change } = options;
+  const format = options.format ?? ((value: number) => `${value} ${unit}`);
   root.classList.add("field", "type-caption");
   root.innerHTML = `<span aria-hidden="true">${name}</span><input inputmode="decimal" aria-label="${label}" />`;
   const input = root.querySelector("input")!;
   let value = initial;
 
-  const draw = () => (input.value = `${value} ${unit}`);
+  const draw = () => (input.value = format(value));
 
   function set(next: number) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
@@ -36,7 +39,7 @@ export function field(root: HTMLElement, options: FieldOptions) {
 
   /** Takes what was typed, if it is a number that differs from what is shown. */
   function apply() {
-    if (input.value === `${value} ${unit}`) return;
+    if (input.value === format(value)) return;
     // A comma is a decimal point in many places.
     const typed = parseFloat(input.value.replace(",", "."));
     if (Number.isFinite(typed)) set(typed);

@@ -31,6 +31,10 @@ pub struct Meters {
     pub gate: Meter,
     /// The most noise cancellation took off the level of any 10 ms, in dB.
     pub removed_db: f32,
+    /// The most the compressor turned the voice down, in dB.
+    pub compressed_db: f32,
+    /// The most the limiter turned the voice down, in dB.
+    pub limited_db: f32,
     /// The delay between the microphone and what is sent to the output, from the
     /// buffers in use. It leaves out what the devices add inside themselves.
     pub latency_ms: f32,
@@ -72,6 +76,8 @@ pub(crate) struct Levels {
     pub gained: Peak,
     pub gate: Peak,
     pub removed_db: Peak,
+    pub compressed_db: Peak,
+    pub limited_db: Peak,
     /// The latest reading, not a peak.
     pub latency_ms: Value,
 }
@@ -84,6 +90,8 @@ impl Levels {
             gained: self.gained.take(),
             gate: self.gate.take(),
             removed_db: self.removed_db.take_value(),
+            compressed_db: self.compressed_db.take_value(),
+            limited_db: self.limited_db.take_value(),
             latency_ms: self.latency_ms.get(),
         }
     }

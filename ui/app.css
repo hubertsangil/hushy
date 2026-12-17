@@ -917,17 +917,35 @@ main {
 /* Only the output's level is also given as a number. */
 #gained-meter .meter-reading,
 #gate-meter .meter-reading,
+#comp-meter .meter-reading,
+#limit-meter .meter-reading,
 #removed-meter .meter-reading {
   display: none;
 }
 
-#gained-meter,
-#gate-meter,
-#threshold,
-#removed-meter,
-#strength,
-#strip-gain {
+.strip-columns > * {
   margin-bottom: var(--space-1);
+}
+
+/* Three columns: the compressor's threshold, ratio and reduction. */
+.strip-columns.narrow > .meter,
+.strip-columns.narrow > .fader {
+  width: 44px;
+}
+
+.narrow .fader-track {
+  left: 20px;
+}
+
+.narrow .meter-track {
+  left: 18px;
+}
+
+/* Names wider than the column stay centered over it. */
+.narrow .fader-name,
+.narrow .meter-name {
+  margin: 0 -8px;
+  white-space: nowrap;
 }
 
 .field {

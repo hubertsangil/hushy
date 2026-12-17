@@ -3,8 +3,10 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use crate::compressor::CompressorControls;
 use crate::eq::{BANDS, BandControls};
 use crate::gate::GateControls;
+use crate::limiter::LimiterControls;
 
 #[derive(Default)]
 pub(crate) struct Controls {
@@ -15,6 +17,10 @@ pub(crate) struct Controls {
     pub eq: [BandControls; BANDS],
     pub gate_on: AtomicBool,
     pub gate: GateControls,
+    pub compressor_on: AtomicBool,
+    pub compressor: CompressorControls,
+    pub limiter_on: AtomicBool,
+    pub limiter: LimiterControls,
     /// The voice pad: -100 (warm) to 100 (bright), and 0 to 100 of room.
     pub tone: Value,
     pub room: Value,

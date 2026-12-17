@@ -52,7 +52,7 @@ Room is a short reverb after the compressor and before the limiter, so the gate 
 
 These numbers are starting points. Tune them by ear. The first set (±3 to 5 dB, shelves at 200 Hz and 8 kHz) could hardly be heard on speech.
 
-With no limiter yet, a loud voice with high gain can clip at full warm or bright.
+A loud voice with high gain can clip at full warm or bright. Turn on the limiter to keep it under the ceiling.
 
 ## Behavior
 

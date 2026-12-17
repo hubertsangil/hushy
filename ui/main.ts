@@ -31,6 +31,10 @@ interface State {
   room: number;
   gate_on: boolean;
   gate: { threshold_db: number; attack_ms: number; hold_ms: number; release_ms: number };
+  compressor_on: boolean;
+  compressor: { threshold_db: number; ratio: number; attack_ms: number; release_ms: number; makeup_db: number };
+  limiter_on: boolean;
+  limiter: { ceiling_db: number; release_ms: number };
   tone_curve: number[];
   mute: boolean;
   bypass: boolean;
@@ -40,9 +44,23 @@ interface State {
 
 type Command =
   | { type: "select_input" | "select_output"; value: string }
-  | { type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on" | "set_gate_on"; value: boolean }
+  | {
+      type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on" | "set_gate_on" | "set_compressor_on" | "set_limiter_on";
+      value: boolean;
+    }
   | { type: "set_gain" | "set_strength"; value: number }
   | { type: "set_gate_threshold" | "set_gate_attack" | "set_gate_hold" | "set_gate_release"; value: number }
+  | {
+      type:
+        | "set_compressor_threshold"
+        | "set_compressor_ratio"
+        | "set_compressor_attack"
+        | "set_compressor_release"
+        | "set_compressor_makeup"
+        | "set_limiter_ceiling"
+        | "set_limiter_release";
+      value: number;
+    }
   | EqCommand
   | { type: "refresh" };
 
@@ -232,10 +250,92 @@ const showRelease = field($("#release"), {
   change: (value) => void send({ type: "set_gate_release", value }),
 });
 
+const showCompThreshold = fader($("#comp-threshold"), {
+  name: "Thresh.",
+  label: "Compressor threshold",
+  min: -60,
+  max: 0,
+  step: 1,
+  fine: 0.5,
+  initial: -18,
+  format: (db) => `${db} dB`,
+  change: (value) => void send({ type: "set_compressor_threshold", value }),
+});
+const showRatio = fader($("#ratio"), {
+  name: "Ratio",
+  label: "Compressor ratio",
+  min: 1,
+  max: 20,
+  step: 0.5,
+  fine: 0.1,
+  initial: 3,
+  format: (ratio) => `${ratio}:1`,
+  change: (value) => void send({ type: "set_compressor_ratio", value }),
+});
+const showCompAttack = field($("#comp-attack"), {
+  name: "Attack",
+  label: "Compressor attack",
+  unit: "ms",
+  min: 0.1,
+  max: 100,
+  step: 1,
+  fine: 0.1,
+  initial: 10,
+  change: (value) => void send({ type: "set_compressor_attack", value }),
+});
+const showCompRelease = field($("#comp-release"), {
+  name: "Release",
+  label: "Compressor release",
+  unit: "ms",
+  min: 10,
+  max: 1000,
+  step: 10,
+  fine: 1,
+  initial: 120,
+  change: (value) => void send({ type: "set_compressor_release", value }),
+});
+const showMakeup = field($("#makeup"), {
+  name: "Makeup",
+  label: "Compressor makeup gain",
+  unit: "dB",
+  min: 0,
+  max: 24,
+  step: 0.5,
+  fine: 0.1,
+  initial: 3,
+  format: (db) => `${db > 0 ? "+" : ""}${db} dB`,
+  change: (value) => void send({ type: "set_compressor_makeup", value }),
+});
+
+const showCeiling = fader($("#ceiling"), {
+  name: "Ceiling",
+  label: "Limiter ceiling",
+  min: -24,
+  max: 0,
+  step: 0.5,
+  fine: 0.1,
+  initial: -1,
+  format: (db) => `${db} dB`,
+  change: (value) => void send({ type: "set_limiter_ceiling", value }),
+});
+const showLimitRelease = field($("#limit-release"), {
+  name: "Release",
+  label: "Limiter release",
+  unit: "ms",
+  min: 1,
+  max: 1000,
+  step: 10,
+  fine: 1,
+  initial: 50,
+  change: (value) => void send({ type: "set_limiter_release", value }),
+});
+
 const noiseButton = $<HTMLButtonElement>("#noise-button");
 const gainOn = $("#gain-on");
 const noiseOn = $("#noise-on");
 const gateOn = $("#gate-on");
+const compressorOn = $("#compressor-on");
+const limiterOn = $("#limiter-on");
 
 const showEq = equalizer($("#eq"), (command) => void send(command));
 
@@ -249,10 +349,19 @@ function renderAdvanced(state: State, [title, sentence]: [string, string]) {
     showAttack(state.gate.attack_ms);
     showHold(state.gate.hold_ms);
     showRelease(state.gate.release_ms);
+    showCompThreshold(state.compressor.threshold_db, !state.compressor_on);
+    showRatio(state.compressor.ratio, !state.compressor_on);
+    showCompAttack(state.compressor.attack_ms);
+    showCompRelease(state.compressor.release_ms);
+    showMakeup(state.compressor.makeup_db);
+    showCeiling(state.limiter.ceiling_db, !state.limiter_on);
+    showLimitRelease(state.limiter.release_ms);
   }
   gainOn.setAttribute("aria-checked", String(state.gain_on));
   noiseOn.setAttribute("aria-checked", String(state.noise));
   gateOn.setAttribute("aria-checked", String(state.gate_on));
+  compressorOn.setAttribute("aria-checked", String(state.compressor_on));
+  limiterOn.setAttribute("aria-checked", String(state.limiter_on));
   noiseButton.setAttribute("aria-pressed", String(state.noise));
   noiseButton.classList.toggle("primary", state.noise);
   noiseButton.querySelector("span")!.textContent = state.noise ? "Noise cancel on" : "Noise cancel off";
@@ -275,6 +384,12 @@ gainOn.addEventListener("click", () => {
 gateOn.addEventListener("click", () => {
   if (current) void send({ type: "set_gate_on", value: !current.gate_on });
 });
+compressorOn.addEventListener("click", () => {
+  if (current) void send({ type: "set_compressor_on", value: !current.compressor_on });
+});
+limiterOn.addEventListener("click", () => {
+  if (current) void send({ type: "set_limiter_on", value: !current.limiter_on });
+});
 
 // The level meters.
 
@@ -286,6 +401,16 @@ const showRemoved = meter($("#removed-meter"), "Removed", "Nothing", {
   label: "Noise removed",
   floor: 0,
   height: (db) => Math.min(1, db / 40),
+});
+/** Gain reduction reads from the bottom up, 24 dB filling the meter. */
+const reduction = { floor: 0, height: (db: number) => Math.min(1, db / 24) };
+const showCompressed = meter($("#comp-meter"), "Reduction", "Nothing", {
+  label: "Compressor gain reduction",
+  ...reduction,
+});
+const showLimited = meter($("#limit-meter"), "Reduction", "Nothing", {
+  label: "Limiter gain reduction",
+  ...reduction,
 });
 const showLevel = meter($("#level-meter"), "Level", "Silent", { label: "Output level" });
 /** How long the output peak stays up. */
@@ -303,6 +428,8 @@ async function updateMeters() {
       gained: Reading;
       gate: Reading;
       removed_db: number;
+      compressed_db: number;
+      limited_db: number;
       latency_ms: number;
     }>("meters");
     const running = current.status === "running";
@@ -312,6 +439,8 @@ async function updateMeters() {
     const gained = showGained(running ? meters.gained : null);
     showGateLevel(running ? meters.gate : null);
     showRemoved(running ? { db: meters.removed_db, clipped: false } : null);
+    showCompressed(running ? { db: meters.compressed_db, clipped: false } : null);
+    showLimited(running ? { db: meters.limited_db, clipped: false } : null);
     const now = performance.now();
     if (!running || meters.output.db >= peak.db || now - peak.at > PEAK_MS) {
       peak = { db: running ? meters.output.db : -120, at: now };
