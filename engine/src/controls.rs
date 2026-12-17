@@ -3,15 +3,33 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use crate::eq::{BANDS, BandControls};
+
 #[derive(Default)]
 pub(crate) struct Controls {
     pub noise: AtomicBool,
     pub mute: AtomicBool,
     pub bypass: AtomicBool,
+    pub eq_on: AtomicBool,
+    pub eq: [BandControls; BANDS],
+    /// The voice pad: -100 (warm) to 100 (bright), and 0 to 100 of room.
+    pub tone: Value,
+    pub room: Value,
+    /// Held while the user listens without the voice settings.
+    pub compare: AtomicBool,
     /// How much louder to make the microphone, as a factor; 1 while gain is off.
     pub gain: Value,
     /// The share of the cleaned signal in what noise cancellation puts out, 0 to 1.
     pub strength: Value,
+}
+
+impl Controls {
+    /// Whether tone, room and bands are all to be left out.
+    pub fn voice_off(&self) -> bool {
+        !self.eq_on.load(Ordering::Relaxed)
+            || self.bypass.load(Ordering::Relaxed)
+            || self.compare.load(Ordering::Relaxed)
+    }
 }
 
 /// A number shared with the audio callbacks.

@@ -4,7 +4,8 @@
 use std::path::Path;
 use std::{fs, io};
 
-use crate::{DefaultMics, Device};
+use crate::eq::{BANDS, default_bands};
+use crate::{Band, DefaultMics, Device};
 
 #[derive(PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Settings {
@@ -23,6 +24,14 @@ pub(crate) struct Settings {
     pub gain_db: f32,
     #[serde(default = "on")]
     pub gain_on: bool,
+    #[serde(default = "on")]
+    pub eq_on: bool,
+    #[serde(default = "default_bands")]
+    pub eq: [Band; BANDS],
+    #[serde(default)]
+    pub tone: f32,
+    #[serde(default)]
+    pub room: f32,
     #[serde(default)]
     pub previous_mics: Option<DefaultMics>,
 }
@@ -45,6 +54,10 @@ impl Default for Settings {
             strength: full(),
             gain_db: 0.0,
             gain_on: on(),
+            eq_on: on(),
+            eq: default_bands(),
+            tone: 0.0,
+            room: 0.0,
             previous_mics: None,
         }
     }

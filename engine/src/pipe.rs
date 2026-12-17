@@ -1,6 +1,7 @@
 //! Carries audio from the capture callback to the playback callback.
 //! Audio is mono in between: input channels are averaged, output channels get copies.
-//! Input gain and noise cancellation run on the capture side, unless bypassed.
+//! Input gain, noise cancellation, the equalizer and room run on the capture side,
+//! in that order, unless bypassed.
 //! Mute comes last, on the playback side, so that nothing gets past it.
 
 use std::sync::Arc;
@@ -8,8 +9,10 @@ use std::sync::atomic::Ordering;
 
 use crate::controls::{Controls, Ramp, Value};
 use crate::drift::DriftReader;
+use crate::eq::Equalizer;
 use crate::meters::Levels;
 use crate::noise::{DELAY_SECONDS, NoiseFilter};
+use crate::room::Room;
 use crate::{CaptureFn, PlaybackFn};
 
 /// How long muting takes, and a new gain: long enough not to click.
@@ -27,6 +30,8 @@ pub(crate) fn pipe(
     let mut primed = false;
     let mut drift = DriftReader::new(rate, cushion);
     let mut filter = NoiseFilter::new(rate, controls.clone(), levels.clone());
+    let mut eq = Equalizer::new(rate, controls.clone());
+    let mut room = Room::new(rate, controls.clone());
     let volume = |muted: bool| if muted { 0.0 } else { 1.0 };
     let started_muted = controls.mute.load(Ordering::Relaxed);
     let mut fader = Ramp::new(volume(started_muted), rate, MUTE_SECONDS);
@@ -49,12 +54,14 @@ pub(crate) fn pipe(
         input_levels.input.add(data);
         let target = target_gain(&settings);
         let mut loudest = 0.0_f32;
+        eq.update();
+        room.update();
         for frame in data.chunks_exact(channels) {
             let mono = frame.iter().sum::<f32>() / channels as f32 * gain.next(target);
             loudest = loudest.max(mono.abs());
             // Full only if playback stalled; dropping the sample is all we can do.
             filter.push(mono, &mut |s| {
-                let _ = producer.push(s);
+                let _ = producer.push(room.process(eq.process(s)));
             });
         }
         input_levels.gained.raise(loudest);

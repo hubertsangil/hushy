@@ -5,6 +5,7 @@ import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
 import { dropdown, type Option } from "./dropdown";
+import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
 import { meter, type Reading } from "./meter";
 
@@ -20,6 +21,14 @@ interface State {
   strength: number;
   gain_db: number;
   gain_on: boolean;
+  eq_on: boolean;
+  eq: Band[];
+  eq_curve: number[];
+  tone_eq: Band[];
+  rate: number;
+  tone: number;
+  room: number;
+  tone_curve: number[];
   mute: boolean;
   bypass: boolean;
   cable: Option | null;
@@ -30,6 +39,7 @@ type Command =
   | { type: "select_input" | "select_output"; value: string }
   | { type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on"; value: boolean }
   | { type: "set_gain" | "set_strength"; value: number }
+  | EqCommand
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -46,15 +56,22 @@ let current: State | null = null;
 let tooLoud: string | null = null;
 
 /** Commands not yet sent; a newer one of a kind replaces the older. */
-const queued = new Map<Command["type"], Command>();
+const queued = new Map<string, Command>();
 let sending: Promise<void> | null = null;
 
 /** One at a time, so that a dragged fader never builds up a backlog. */
 function send(command: Command) {
-  queued.set(command.type, command);
+  // Each band of the equalizer is a kind of its own.
+  const kind =
+    command.type === "set_band"
+      ? `band ${command.value.index}`
+      : command.type === "reset_band"
+        ? `band ${command.value}`
+        : command.type;
+  queued.set(kind, command);
   return (sending ??= (async () => {
-    for (const [type, next] of queued) {
-      queued.delete(type);
+    for (const [waiting, next] of queued) {
+      queued.delete(waiting);
       render(await invoke<State>("send", { command: next }));
     }
   })().finally(() => (sending = null)));
@@ -170,7 +187,10 @@ const noiseButton = $<HTMLButtonElement>("#noise-button");
 const gainOn = $("#gain-on");
 const noiseOn = $("#noise-on");
 
+const showEq = equalizer($("#eq"), (command) => void send(command));
+
 function renderAdvanced(state: State, [title, sentence]: [string, string]) {
+  showEq(state, queued.size > 0);
   // While a change is still on its way, the faders are ahead of the engine.
   if (!queued.size) {
     for (const show of showGain) show(state.gain_db, !state.gain_on);

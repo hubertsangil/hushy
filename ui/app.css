@@ -538,10 +538,344 @@ main {
   z-index: 1;
 }
 
-#notice {
+.eq-area {
+  position: relative;
   flex: 1;
-  padding-top: var(--space-7);
+  margin-top: var(--space-2);
+}
+
+/* This view has no headline; what needs attention is said over the graph. */
+#notice {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  max-width: 880px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#notice:empty {
+  display: none;
+}
+
+/* The equalizer: a header over a graph, with a point for each band. */
+.eq {
+  position: relative;
+  isolation: isolate;
+  width: 928px;
+  height: 216px;
+  margin: 0 auto;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.eq header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.eq-hint,
+.eq-band {
+  color: var(--text-secondary);
+}
+
+.eq-hint {
+  margin-left: var(--space-3);
+}
+
+/* Pad or Fine tune, and what belongs to only one of them. */
+.eq:not(.fine) :is(.eq-fine, .eq-band, .eq-kinds),
+.eq.fine .pad {
+  display: none;
+}
+
+.eq:not(.fine) .toggle {
+  margin-left: auto;
+}
+
+.eq-views {
+  display: flex;
+  height: 28px;
+  margin-left: var(--space-3);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.eq-views button {
+  width: 82px;
+  border-radius: 6px;
+  color: var(--text-secondary);
   text-align: center;
+}
+
+.eq-views button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-band {
+  margin-left: auto;
+}
+
+.eq-kinds {
+  display: flex;
+  height: 28px;
+  margin-right: var(--space-2);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.eq-kinds button {
+  width: 78px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.eq-kinds button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-graph {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.eq-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.eq-labels {
+  fill: var(--text-secondary);
+}
+
+.eq-curve {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+/* Off: the shape stays, broken, since the voice does not take it. */
+.eq.off .eq-curve {
+  stroke: var(--text-disabled);
+  stroke-dasharray: 4 4;
+}
+
+.eq-point {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+  line-height: 1;
+  text-align: center;
+  touch-action: none;
+}
+
+/* A wider target than the circle. */
+.eq-point::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: var(--radius-full);
+}
+
+.eq-point[aria-pressed="true"] {
+  z-index: 1;
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-point[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+}
+
+.eq-point:focus-visible {
+  outline-offset: 8px;
+}
+
+.eq-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 172px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eq-tip button:focus-visible,
+.eq-tip input:focus-visible {
+  outline-color: var(--action-text);
+  outline-offset: -2px;
+}
+
+.eq-tip input {
+  width: 56px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-family-sans);
+  text-align: center;
+  user-select: text;
+}
+
+/* The voice pad and what sits beside it, placed in the panel's own pixels. */
+.pad > * {
+  position: absolute;
+}
+
+.pad .button {
+  justify-content: center;
+  height: 32px;
+  min-width: 0;
+  padding: 0;
+}
+
+.pad .button:not(.primary) {
+  background: var(--bg-raised);
+}
+
+.pad-area {
+  top: 44px;
+  left: 16px;
+  width: 496px;
+  height: 160px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pad-area svg {
+  display: block;
+}
+
+.pad-area circle {
+  fill: var(--text-disabled);
+}
+
+.pad-area circle.near {
+  fill: var(--text-secondary);
+}
+
+.pad-area circle.pad-neutral {
+  fill: none;
+  stroke: var(--text-secondary);
+}
+
+.pad-words {
+  fill: var(--text-secondary);
+}
+
+.pad-thumb {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: var(--radius-sm);
+  background: var(--action-bg);
+  cursor: grab;
+}
+
+.pad-said {
+  top: 44px;
+  left: 536px;
+}
+
+.pad-fields {
+  top: 72px;
+  left: 536px;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pad-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 184px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+}
+
+.pad-field input {
+  width: 100px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: text;
+}
+
+.pad-spots {
+  top: 112px;
+  left: 536px;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pad-spots .button {
+  width: 88px;
+}
+
+.pad-curve {
+  top: 156px;
+  left: 536px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.pad .pad-compare {
+  top: 164px;
+  left: 704px;
+  width: 128px;
+}
+
+.pad .pad-reset {
+  top: 164px;
+  left: 840px;
+  width: 72px;
+}
+
+.eq.off .pad-thumb {
+  background: var(--text-disabled);
+}
+
+.eq.off .pad-curve {
+  stroke: var(--text-disabled);
+  stroke-dasharray: 4 4;
 }
 
 .strips {

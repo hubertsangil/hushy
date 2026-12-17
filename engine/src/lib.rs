@@ -4,16 +4,19 @@ mod controls;
 mod default_mic;
 mod devices;
 mod drift;
+mod eq;
 mod guard;
 mod meters;
 mod noise;
 mod pipe;
+mod room;
 mod settings;
 mod system;
 #[cfg(windows)]
 mod windows_mics;
 
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
+pub use eq::{Band, FilterType};
 pub use meters::{Meter, Meters};
 pub use system::SystemDevices;
 
@@ -38,6 +41,21 @@ pub enum Command {
     SetGain(f32),
     /// Turns input gain on or off, keeping its value.
     SetGainOn(bool),
+    /// Turns the equalizer on or off, keeping its bands.
+    SetEqOn(bool),
+    /// Changes one of the equalizer's bands, counted from 0.
+    SetBand {
+        index: usize,
+        band: Band,
+    },
+    /// Puts a band back to how it started.
+    ResetBand(usize),
+    /// The voice pad's tone, -100 (warm) to 100 (bright).
+    SetTone(f32),
+    /// The voice pad's room sound, 0 to 100 percent.
+    SetRoom(f32),
+    /// Leaves tone, room and bands out while true, to compare. Not remembered.
+    SetCompare(bool),
     /// Sends silence instead of the microphone, whatever else is on.
     SetMute(bool),
     /// Sends the microphone unprocessed, keeping every setting.
@@ -73,6 +91,21 @@ pub struct State {
     /// Input gain in dB.
     pub gain_db: f32,
     pub gain_on: bool,
+    pub eq_on: bool,
+    pub eq: [Band; eq::BANDS],
+    /// What the bands and tone do to each frequency, in dB, from 20 Hz to 20 kHz
+    /// evenly spaced in pitch: the curve to draw, whether or not they are on.
+    pub eq_curve: Vec<f32>,
+    pub tone: f32,
+    pub room: f32,
+    /// The filters the tone comes to, and the sample rate they run at: with the
+    /// bands, all the window needs to draw the curve itself.
+    pub tone_eq: [Band; eq::TONES],
+    pub rate: u32,
+    /// The same curve for the tone alone.
+    pub tone_curve: Vec<f32>,
+    /// Whether the voice settings are being left out to compare.
+    pub compare: bool,
     /// Whether apps hear silence.
     pub mute: bool,
     /// Whether apps hear the unprocessed microphone, unless muted.
@@ -86,6 +119,8 @@ pub struct State {
 pub struct Engine {
     devices: Box<dyn Devices>,
     state: State,
+    /// The sample rate of the audio last started.
+    rate: u32,
     streams: Vec<Box<dyn Stream>>,
     settings_dir: PathBuf,
     /// Read by the running audio, so the switches need no restart.
@@ -113,6 +148,7 @@ impl Engine {
         let mut engine = Self {
             devices: Box::new(devices),
             state: State::default(),
+            rate: noise::RNNOISE_RATE,
             streams: Vec::new(),
             settings_dir,
             controls: Arc::default(),
@@ -130,6 +166,10 @@ impl Engine {
         engine.state.strength = strength_in_range(saved.strength);
         engine.state.gain_db = gain_in_range(saved.gain_db);
         engine.state.gain_on = saved.gain_on;
+        engine.state.eq_on = saved.eq_on;
+        engine.state.eq = saved.eq.map(Band::in_range);
+        engine.state.tone = tone_in_range(saved.tone);
+        engine.state.room = room_in_range(saved.room);
         engine.apply_controls();
         engine
     }
@@ -170,6 +210,20 @@ impl Engine {
             }
             Command::SetGain(db) => self.tune(|state| state.gain_db = gain_in_range(db)),
             Command::SetGainOn(on) => self.tune(|state| state.gain_on = on),
+            Command::SetEqOn(on) => self.tune(|state| state.eq_on = on),
+            Command::SetBand { index, band } => self.tune(|state| {
+                if let Some(old) = state.eq.get_mut(index) {
+                    *old = band.in_range();
+                }
+            }),
+            Command::ResetBand(index) => self.tune(|state| {
+                if let Some(band) = state.eq.get_mut(index) {
+                    *band = eq::default_bands()[index];
+                }
+            }),
+            Command::SetTone(tone) => self.tune(|state| state.tone = tone_in_range(tone)),
+            Command::SetRoom(room) => self.tune(|state| state.room = room_in_range(room)),
+            Command::SetCompare(on) => self.tune(|state| state.compare = on),
             Command::SetMute(on) => self.tune(|state| state.mute = on),
             Command::SetBypass(on) => self.tune(|state| state.bypass = on),
         }
@@ -186,7 +240,13 @@ impl Engine {
     }
 
     pub fn state(&self) -> State {
-        self.state.clone()
+        let mut state = self.state.clone();
+        let tones = eq::tone_bands(state.tone);
+        state.tone_curve = eq::curve(&tones, self.rate);
+        state.tone_eq = tones;
+        state.rate = self.rate;
+        state.eq_curve = eq::curve(&[&state.eq[..], &tones[..]].concat(), self.rate);
+        state
     }
 
     /// The peak levels since the last call.
@@ -217,6 +277,10 @@ impl Engine {
             strength: self.state.strength,
             gain_db: self.state.gain_db,
             gain_on: self.state.gain_on,
+            eq_on: self.state.eq_on,
+            eq: self.state.eq,
+            tone: self.state.tone,
+            room: self.state.room,
             previous_mics: self.previous_mics.clone(),
         }
     }
@@ -293,6 +357,15 @@ impl Engine {
         self.controls.gain.set(10f32.powf(gain_db / 20.0));
         self.controls.strength.set(state.strength / 100.0);
         self.controls.noise.store(state.noise, Ordering::Relaxed);
+        self.controls.eq_on.store(state.eq_on, Ordering::Relaxed);
+        for (control, &band) in self.controls.eq.iter().zip(&state.eq) {
+            control.set(band);
+        }
+        self.controls.tone.set(state.tone);
+        self.controls.room.set(state.room);
+        self.controls
+            .compare
+            .store(state.compare, Ordering::Relaxed);
         self.controls.mute.store(state.mute, Ordering::Relaxed);
         self.controls.bypass.store(state.bypass, Ordering::Relaxed);
     }
@@ -371,7 +444,8 @@ impl Engine {
             self.levels.clone(),
             self.panicked.clone(),
         ) {
-            Ok(streams) => {
+            Ok((rate, streams)) => {
+                self.rate = rate;
                 self.streams = streams;
                 self.state.status = Status::Running;
             }
@@ -416,12 +490,21 @@ fn open(
     controls: Arc<Controls>,
     levels: Arc<Levels>,
     panicked: Arc<AtomicBool>,
-) -> Result<Vec<Box<dyn Stream>>, String> {
+) -> Result<(u32, Vec<Box<dyn Stream>>), String> {
     let rate = devices.input_rate(input)?;
     let (on_audio, fill) = pipe::pipe(rate, controls, levels);
     let (on_audio, fill) = guard::guard(on_audio, fill, panicked);
-    Ok(vec![
+    let streams = vec![
         devices.capture(input, on_audio)?,
         devices.playback(output, rate, fill)?,
-    ])
+    ];
+    Ok((rate, streams))
+}
+
+fn tone_in_range(tone: f32) -> f32 {
+    tone.clamp(-100.0, 100.0)
+}
+
+fn room_in_range(room: f32) -> f32 {
+    room.clamp(0.0, 100.0)
 }
