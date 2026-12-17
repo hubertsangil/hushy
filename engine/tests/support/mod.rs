@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use hushy_engine::{CaptureFn, Command, Device, Devices, Engine, PlaybackFn, Stream};
+use hushy_engine::{CaptureFn, Command, DefaultMics, Device, Devices, Engine, PlaybackFn, Stream};
 
 pub const RATE: u32 = 48_000;
 /// 10 ms, the block size the fake devices run at.
@@ -19,6 +19,8 @@ struct Hardware {
     captures: HashMap<String, CaptureFn>,
     playbacks: HashMap<String, (u32, PlaybackFn)>,
     broken: Vec<String>,
+    defaults: DefaultMics,
+    refuses_defaults: bool,
 }
 
 #[derive(Clone, Default)]
@@ -47,6 +49,22 @@ impl FakeDevices {
         let mut hw = self.0.lock().unwrap();
         hw.inputs.retain(|d| d.id != id);
         hw.outputs.retain(|d| d.id != id);
+    }
+
+    pub fn set_defaults(&self, device: &str, communications: &str) {
+        self.0.lock().unwrap().defaults = DefaultMics {
+            device: Some(device.into()),
+            communications: Some(communications.into()),
+        };
+    }
+
+    pub fn defaults(&self) -> DefaultMics {
+        self.0.lock().unwrap().defaults.clone()
+    }
+
+    /// Makes changing the default microphone fail.
+    pub fn refuse_defaults(&self) {
+        self.0.lock().unwrap().refuses_defaults = true;
     }
 
     pub fn set_rate(&self, id: &str, rate: u32) {
@@ -120,6 +138,24 @@ impl FakeDevices {
 }
 
 impl Devices for FakeDevices {
+    fn default_mics(&self) -> DefaultMics {
+        self.defaults()
+    }
+
+    fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String> {
+        let mut hw = self.0.lock().unwrap();
+        if hw.refuses_defaults {
+            return Err("refused".into());
+        }
+        if let Some(id) = &mics.device {
+            hw.defaults.device = Some(id.clone());
+        }
+        if let Some(id) = &mics.communications {
+            hw.defaults.communications = Some(id.clone());
+        }
+        Ok(())
+    }
+
     fn inputs(&self) -> Vec<Device> {
         self.0.lock().unwrap().inputs.clone()
     }

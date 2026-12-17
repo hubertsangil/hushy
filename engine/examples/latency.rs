@@ -53,7 +53,7 @@ fn main() -> Result<(), String> {
         mic.name, cable_out.name
     );
     std::thread::sleep(Duration::from_secs(SECONDS));
-    drop(engine);
+    engine.quit();
 
     let said = said.lock().unwrap().clone();
     let heard = heard.lock().unwrap().clone();

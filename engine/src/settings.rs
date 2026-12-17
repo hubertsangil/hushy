@@ -1,9 +1,10 @@
-//! What the engine remembers between runs: the chosen devices and the noise switch.
+//! What the engine remembers between runs: the chosen devices, the noise switch and
+//! the default microphones it replaced.
 
 use std::path::Path;
 use std::{fs, io};
 
-use crate::Device;
+use crate::{DefaultMics, Device};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Settings {
@@ -12,6 +13,8 @@ pub(crate) struct Settings {
     /// Noise cancellation, on unless the user turned it off.
     #[serde(default = "on")]
     pub noise: bool,
+    #[serde(default)]
+    pub previous_mics: Option<DefaultMics>,
 }
 
 fn on() -> bool {
@@ -24,6 +27,7 @@ impl Default for Settings {
             input: None,
             output: None,
             noise: on(),
+            previous_mics: None,
         }
     }
 }

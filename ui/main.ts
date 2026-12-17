@@ -15,6 +15,7 @@ interface State {
   warning: string | null;
   noise: boolean;
   cable: Option | null;
+  default_mic: boolean;
 }
 
 type Command =
@@ -28,6 +29,7 @@ const headline = $("#headline");
 const detail = $("#detail");
 const mesh = $<HTMLButtonElement>("#mesh");
 const setupCable = $<HTMLButtonElement>("#setup-cable");
+const otherApps = $("#other-apps");
 let current: State | null = null;
 
 async function send(command: Command) {
@@ -79,6 +81,7 @@ function render(state: State) {
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
   setupCable.hidden = state.cable !== null;
+  otherApps.hidden = !(state.default_mic && state.status === "running");
   renderSetup(state);
 }
 

@@ -1,12 +1,15 @@
 //! The Hushy audio engine, driven through [`Engine::send`] and [`Engine::state`].
 
+mod default_mic;
 mod devices;
 mod noise;
 mod pipe;
 mod settings;
 mod system;
+#[cfg(windows)]
+mod windows_mics;
 
-pub use devices::{CaptureFn, Device, Devices, PlaybackFn, Stream};
+pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 pub use system::SystemDevices;
 
 use std::path::PathBuf;
@@ -47,6 +50,8 @@ pub struct State {
     pub noise: bool,
     /// The virtual cable that carries sound to other apps, if one is installed.
     pub cable: Option<Device>,
+    /// Whether apps that use the default microphone are hearing Hushy.
+    pub default_mic: bool,
 }
 
 pub struct Engine {
@@ -56,23 +61,33 @@ pub struct Engine {
     settings_dir: PathBuf,
     /// Read by the running audio, so the switch needs no restart.
     noise: Arc<AtomicBool>,
+    /// The default microphones Hushy replaced, until they are put back.
+    previous_mics: Option<DefaultMics>,
 }
 
 impl Engine {
     pub fn new(devices: impl Devices + 'static, settings_dir: impl Into<PathBuf>) -> Self {
+        let mut engine = Self::unstarted(devices, settings_dir.into());
+        engine.list_devices();
+        engine.restart();
+        engine
+    }
+
+    /// Loads the settings; no audio runs yet.
+    fn unstarted(devices: impl Devices + 'static, settings_dir: PathBuf) -> Self {
         let mut engine = Self {
             devices: Box::new(devices),
             state: State::default(),
             streams: Vec::new(),
-            settings_dir: settings_dir.into(),
+            settings_dir,
             noise: Arc::default(),
+            previous_mics: None,
         };
         let saved = Settings::load(&engine.settings_dir);
         engine.state.input = saved.input;
         engine.state.output = saved.output;
+        engine.previous_mics = saved.previous_mics;
         engine.set_noise(saved.noise);
-        engine.list_devices();
-        engine.restart();
         engine
     }
 
@@ -99,14 +114,90 @@ impl Engine {
         self.state.clone()
     }
 
+    /// Stops the audio and gives apps their previous default microphone back.
+    pub fn quit(&mut self) {
+        self.streams.clear();
+        self.state.status = Status::Idle;
+        self.restore_default_mic();
+    }
+
     fn save(&mut self) {
-        let settings = Settings {
+        if let Err(error) = self.settings().save(&self.settings_dir) {
+            self.state.warning = Some(format!("Could not save settings: {error}"));
+        }
+    }
+
+    fn settings(&self) -> Settings {
+        Settings {
             input: self.state.input.clone(),
             output: self.state.output.clone(),
             noise: self.state.noise,
+            previous_mics: self.previous_mics.clone(),
+        }
+    }
+
+    /// The default microphone follows the output: the cable's microphone end while
+    /// Hushy feeds the cable. A missing device leaves it alone, so that apps are
+    /// never handed another microphone without approval.
+    fn follow_default_mic(&mut self) {
+        let feeds_cable = self.state.output.as_ref().is_some_and(is_cable);
+        if !feeds_cable {
+            self.restore_default_mic();
+        } else if self.state.status == Status::Running {
+            self.take_default_mic();
+        }
+        let now = self.devices.default_mics().device;
+        self.state.default_mic = self.cable_mic().is_some_and(|id| Some(id) == now);
+    }
+
+    fn cable_mic(&self) -> Option<String> {
+        let mut mics = self.state.inputs.iter();
+        mics.find(|d| d.name.starts_with("CABLE Output"))
+            .map(|d| d.id.clone())
+    }
+
+    fn take_default_mic(&mut self) {
+        let (Some(cable), Some(input)) = (self.cable_mic(), &self.state.input) else {
+            return;
         };
-        if let Err(error) = settings.save(&self.settings_dir) {
-            self.state.warning = Some(format!("Could not save settings: {error}"));
+        let input = input.id.clone();
+        let mut settings = self.settings();
+        let dir = &self.settings_dir;
+        let taken = default_mic::take(
+            self.devices.as_ref(),
+            &cable,
+            &input,
+            &mut self.previous_mics,
+            |previous| {
+                settings.previous_mics = previous.clone();
+                settings.save(dir).map_err(|error| error.to_string())
+            },
+        );
+        if taken.is_err() {
+            self.state.warning = Some(
+                "Could not change the default microphone. Choose CABLE Output in your apps".into(),
+            );
+        }
+    }
+
+    fn restore_default_mic(&mut self) {
+        let Some(cable) = self.cable_mic() else {
+            return;
+        };
+        let remembered = self.previous_mics.is_some();
+        match default_mic::restore(self.devices.as_ref(), &cable, &mut self.previous_mics) {
+            Ok(()) if remembered => {
+                self.state.default_mic = false;
+                self.save();
+            }
+            Ok(()) => {}
+            // Kept, to try again at the next change or start.
+            Err(_) => {
+                self.state.warning = Some(
+                    "Could not restore your default microphone. Choose it in Windows sound settings"
+                        .into(),
+                );
+            }
         }
     }
 
@@ -126,6 +217,11 @@ impl Engine {
     }
 
     fn restart(&mut self) {
+        self.open_streams();
+        self.follow_default_mic();
+    }
+
+    fn open_streams(&mut self) {
         self.streams.clear();
         self.state.status = Status::Idle;
         self.state.warning = None;
@@ -156,6 +252,14 @@ impl Engine {
             }
         }
     }
+}
+
+/// Gives apps their previous default microphone back without starting audio,
+/// for when Hushy is uninstalled.
+pub fn restore_default_mic(devices: impl Devices + 'static, settings_dir: impl Into<PathBuf>) {
+    let mut engine = Engine::unstarted(devices, settings_dir.into());
+    engine.list_devices();
+    engine.restore_default_mic();
 }
 
 fn find(devices: &[Device], id: &str) -> Option<Device> {
