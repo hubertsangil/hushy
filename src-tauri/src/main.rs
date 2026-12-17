@@ -5,8 +5,8 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use hushy_engine::{Command, Engine, State, SystemDevices};
-use tauri::Manager;
+use hushy_engine::{Command, Devices, Engine, State, SystemDevices};
+use tauri::{Manager, RunEvent};
 
 #[tauri::command]
 fn state(engine: tauri::State<Mutex<Engine>>) -> State {
@@ -20,7 +20,52 @@ fn send(engine: tauri::State<Mutex<Engine>>, command: Command) -> State {
     engine.state()
 }
 
+/// Opens the virtual cable's download page in the browser. Hushy itself
+/// never goes online.
+#[tauri::command]
+fn open_cable_download() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let (program, url) = ("explorer", "https://vb-audio.com/Cable/");
+    #[cfg(target_os = "macos")]
+    let (program, url) = ("open", "https://existential.audio/blackhole/");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let (program, url) = ("xdg-open", "https://vb-audio.com/Cable/");
+    std::process::Command::new(program)
+        .arg(url)
+        .spawn()
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
+/// Matches `identifier` in tauri.conf.json, which names the settings folder.
+const IDENTIFIER: &str = "io.github.hubertsangil.hushy";
+
+/// Answers the installer's and uninstaller's questions without opening a window.
+fn installer_task(task: &str) -> Option<i32> {
+    match task {
+        "--has-cable" => {
+            let found = SystemDevices
+                .outputs()
+                .iter()
+                .any(|d| d.name.starts_with("CABLE Input"));
+            Some(if found { 0 } else { 1 })
+        }
+        "--restore-microphone" => {
+            let settings = std::env::var_os("APPDATA")?;
+            hushy_engine::restore_default_mic(
+                SystemDevices,
+                std::path::Path::new(&settings).join(IDENTIFIER),
+            );
+            Some(0)
+        }
+        _ => None,
+    }
+}
+
 fn main() {
+    if let Some(code) = std::env::args().nth(1).and_then(|a| installer_task(&a)) {
+        std::process::exit(code);
+    }
     let started = Instant::now();
     tauri::Builder::default()
         .setup(move |app| {
@@ -33,7 +78,12 @@ fn main() {
             app.manage(Mutex::new(engine));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, send])
-        .run(tauri::generate_context!())
-        .expect("could not start Hushy");
+        .invoke_handler(tauri::generate_handler![state, send, open_cable_download])
+        .build(tauri::generate_context!())
+        .expect("could not start Hushy")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<Mutex<Engine>>().lock().unwrap().quit();
+            }
+        });
 }

@@ -1,6 +1,6 @@
 mod support;
 
-use hushy_engine::{Engine, Status};
+use hushy_engine::{Command, Engine, Status};
 use support::*;
 
 #[test]
@@ -8,6 +8,7 @@ fn the_chosen_devices_play_again_after_a_restart() {
     let settings = tempfile::tempdir().unwrap();
     let fake = FakeDevices::standard();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
     select(&mut engine, "webcam", "cable");
     drop(engine);
 

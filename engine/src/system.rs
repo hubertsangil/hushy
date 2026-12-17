@@ -5,7 +5,7 @@ use std::str::FromStr;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::{CaptureFn, Device, Devices, PlaybackFn, Stream};
+use crate::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 
 pub struct SystemDevices;
 
@@ -40,6 +40,27 @@ fn text(error: cpal::Error) -> String {
 }
 
 impl Devices for SystemDevices {
+    #[cfg(windows)]
+    fn default_mics(&self) -> DefaultMics {
+        crate::windows_mics::get()
+    }
+
+    #[cfg(windows)]
+    fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String> {
+        crate::windows_mics::set(mics)
+    }
+
+    // The default microphone is only taken over on Windows.
+    #[cfg(not(windows))]
+    fn default_mics(&self) -> DefaultMics {
+        DefaultMics::default()
+    }
+
+    #[cfg(not(windows))]
+    fn set_default_mics(&self, _: &DefaultMics) -> Result<(), String> {
+        Ok(())
+    }
+
     fn inputs(&self) -> Vec<Device> {
         list(cpal::default_host().input_devices())
     }

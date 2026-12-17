@@ -62,6 +62,14 @@ Meters update 30 times a second and the peak line holds 1 s. While noise cancell
 
 Light theme screens (derive from the semantic variables), the control that switches theme, hover, pressed and disabled states, motion, and the macOS window controls. Choose the quietest option that obeys the rules above, record it here, and tell the user it was a choice.
 
+Choices so far:
+
+- Until the hotkey exists, the mesh sentence reads "Click the mesh to turn it off" / "… on", without "or press Ctrl+Alt+N".
+- "Set up cable" opens the cable step of Setup on its own, without the step marks, Back or Continue; Done returns. Once the cable is found, its card reads "✓ <cable> is installed".
+- The mic mesh has no hover state.
+- While Hushy is the default microphone, a caption under the mesh sentence reads "Apps using another microphone? Choose CABLE Output in them".
+- The cable step's footnote credits VB-Audio and says VB-CABLE is donationware, as its license requires.
+
 ## Check
 
 - Only semantic variables and `.type-*` classes; no literal colors or font settings.

@@ -11,10 +11,21 @@ pub struct Device {
     pub name: String,
 }
 
+/// The default microphones, by device id: the one apps record from, and the one
+/// call apps record from.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DefaultMics {
+    pub device: Option<String>,
+    pub communications: Option<String>,
+}
+
 /// An open stream. Dropping it stops the audio.
 pub trait Stream: Send {}
 
 pub trait Devices: Send {
+    fn default_mics(&self) -> DefaultMics;
+    /// Changes the defaults named in `mics`; a `None` is left as it is.
+    fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String>;
     fn inputs(&self) -> Vec<Device>;
     fn outputs(&self) -> Vec<Device>;
     fn input_rate(&self, id: &str) -> Result<u32, String>;
