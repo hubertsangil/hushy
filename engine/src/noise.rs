@@ -6,13 +6,18 @@ use std::sync::atomic::Ordering;
 
 use nnnoiseless::DenoiseState;
 
-use crate::controls::Controls;
+use crate::controls::{Controls, Ramp};
+use crate::meters::Levels;
 
 /// The only rate RNNoise works at.
 pub(crate) const RNNOISE_RATE: u32 = 48_000;
 const FRAME: usize = DenoiseState::FRAME_SIZE;
 /// RNNoise expects samples on the 16-bit scale.
 const SCALE: f32 = 32_768.0;
+/// How much later audio comes out of RNNoise than it went in.
+pub(crate) const DELAY_SECONDS: f32 = FRAME as f32 / RNNOISE_RATE as f32;
+/// How long a new strength takes to arrive.
+const EASE_SECONDS: f32 = 0.02;
 
 /// Cleans mono audio sample by sample. Reads its switches on every sample, so
 /// noise cancellation and bypass take effect without reopening the devices.
@@ -24,10 +29,16 @@ pub(crate) struct NoiseFilter {
     convert: Option<(Resampler, Resampler)>,
     input: Vec<f32>,
     output: Vec<f32>,
+    /// The frame before this one: RNNoise puts out audio one frame late, so this
+    /// is the microphone in step with `output`.
+    dry: Vec<f32>,
+    strength: Ramp,
+    levels: Arc<Levels>,
 }
 
 impl NoiseFilter {
-    pub fn new(rate: u32, controls: Arc<Controls>) -> Self {
+    pub fn new(rate: u32, controls: Arc<Controls>, levels: Arc<Levels>) -> Self {
+        let strength = Ramp::new(controls.strength.get(), RNNOISE_RATE, EASE_SECONDS);
         let convert = (rate != RNNOISE_RATE).then(|| {
             (
                 Resampler::new(rate, RNNOISE_RATE),
@@ -41,6 +52,9 @@ impl NoiseFilter {
             convert,
             input: Vec::with_capacity(FRAME),
             output: vec![0.0; FRAME],
+            dry: vec![0.0; FRAME],
+            strength,
+            levels,
         }
     }
 
@@ -53,6 +67,7 @@ impl NoiseFilter {
             self.was_on = on;
             // A part frame from before the switch would play late.
             self.input.clear();
+            self.dry.fill(0.0);
         }
         if !on {
             emit(sample);
@@ -63,16 +78,32 @@ impl NoiseFilter {
             convert,
             input,
             output,
+            dry,
+            strength,
+            levels,
+            controls,
             ..
         } = self;
         let mut frame_done = |s: f32, denoise: &mut DenoiseState, out: &mut dyn FnMut(f32)| {
             input.push(s * SCALE);
             if input.len() == FRAME {
                 denoise.process_frame(output, input);
-                input.clear();
-                for &o in output.iter() {
-                    out(o / SCALE);
+                let target = controls.strength.get();
+                let (mut before, mut after) = (0.0, 0.0);
+                for (&wet, &dry) in output.iter().zip(dry.iter()) {
+                    let share = strength.next(target);
+                    let mixed = wet * share + dry * (1.0 - share);
+                    before += dry * dry;
+                    after += mixed * mixed;
+                    out(mixed / SCALE);
                 }
+                // A frame quieter than one step of 16-bit audio has nothing to remove.
+                if before > FRAME as f32 && after > 0.0 {
+                    let removed = 10.0 * (before / after).log10();
+                    levels.removed_db.raise(removed.max(0.0));
+                }
+                dry.copy_from_slice(input);
+                input.clear();
             }
         };
         match convert {

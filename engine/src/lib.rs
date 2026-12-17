@@ -32,6 +32,12 @@ pub enum Command {
     SelectOutput(String),
     /// Turns noise cancellation on or off without interrupting the audio.
     SetNoise(bool),
+    /// How much of the noise cancelled signal to use, 0 to 100 percent.
+    SetStrength(f32),
+    /// Input gain in dB, -24 to +24.
+    SetGain(f32),
+    /// Turns input gain on or off, keeping its value.
+    SetGainOn(bool),
     /// Sends silence instead of the microphone, whatever else is on.
     SetMute(bool),
     /// Sends the microphone unprocessed, keeping every setting.
@@ -52,7 +58,7 @@ pub enum Status {
     Failed,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
 pub struct State {
     pub inputs: Vec<Device>,
     pub outputs: Vec<Device>,
@@ -62,6 +68,11 @@ pub struct State {
     pub warning: Option<String>,
     /// Whether noise cancellation is on.
     pub noise: bool,
+    /// Noise cancellation strength, in percent.
+    pub strength: f32,
+    /// Input gain in dB.
+    pub gain_db: f32,
+    pub gain_on: bool,
     /// Whether apps hear silence.
     pub mute: bool,
     /// Whether apps hear the unprocessed microphone, unless muted.
@@ -116,43 +127,62 @@ impl Engine {
         engine.previous_mics = saved.previous_mics;
         engine.state.noise = saved.noise;
         engine.state.mute = saved.mute;
-        engine.apply_switches();
+        engine.state.strength = strength_in_range(saved.strength);
+        engine.state.gain_db = gain_in_range(saved.gain_db);
+        engine.state.gain_on = saved.gain_on;
+        engine.apply_controls();
         engine
     }
 
     pub fn send(&mut self, command: Command) {
-        let had_output = self.state.output.is_some();
-        self.list_devices();
         match command {
-            Command::SelectInput(id) => self.state.input = find(&self.state.inputs, &id),
-            Command::SelectOutput(id) => self.state.output = find(&self.state.outputs, &id),
-            Command::SetNoise(on) => {
-                self.state.noise = on;
-                self.apply_switches();
+            Command::SelectInput(id) => {
+                self.list_devices();
+                self.state.input = find(&self.state.inputs, &id);
+                self.restart();
                 self.save();
-                return;
             }
-            Command::SetMute(on) => {
-                self.state.mute = on;
-                self.apply_switches();
+            Command::SelectOutput(id) => {
+                self.list_devices();
+                self.state.output = find(&self.state.outputs, &id);
+                self.restart();
                 self.save();
-                return;
             }
-            Command::SetBypass(on) => {
-                self.state.bypass = on;
-                self.apply_switches();
-                return;
+            Command::Refresh => {
+                let had_output = self.state.output.is_some();
+                self.list_devices();
+                // A cable installed since the last look has just become the output.
+                if !had_output && self.state.output.is_some() {
+                    self.restart();
+                    self.save();
+                }
             }
-            // A cable installed since the last look has just become the output.
-            Command::Refresh if !had_output && self.state.output.is_some() => {}
-            Command::Refresh => return,
             Command::Watch => {
+                let had_output = self.state.output.is_some();
+                self.list_devices();
                 self.watch(had_output);
-                return;
             }
+            // The rest only tune the running audio. Listing devices for them
+            // would be too slow for a fader being dragged.
+            Command::SetNoise(on) => self.tune(|state| state.noise = on),
+            Command::SetStrength(percent) => {
+                self.tune(|state| state.strength = strength_in_range(percent))
+            }
+            Command::SetGain(db) => self.tune(|state| state.gain_db = gain_in_range(db)),
+            Command::SetGainOn(on) => self.tune(|state| state.gain_on = on),
+            Command::SetMute(on) => self.tune(|state| state.mute = on),
+            Command::SetBypass(on) => self.tune(|state| state.bypass = on),
         }
-        self.restart();
-        self.save();
+    }
+
+    fn tune(&mut self, change: impl FnOnce(&mut State)) {
+        let before = self.settings();
+        change(&mut self.state);
+        self.apply_controls();
+        // Bypass alone changes nothing that is remembered.
+        if self.settings() != before {
+            self.save();
+        }
     }
 
     pub fn state(&self) -> State {
@@ -167,6 +197,7 @@ impl Engine {
     /// Stops the audio and gives apps their previous default microphone back.
     pub fn quit(&mut self) {
         self.streams.clear();
+        self.levels.latency_ms.set(0.0);
         self.state.status = Status::Idle;
         self.restore_default_mic();
     }
@@ -183,6 +214,9 @@ impl Engine {
             output: self.state.output.clone(),
             noise: self.state.noise,
             mute: self.state.mute,
+            strength: self.state.strength,
+            gain_db: self.state.gain_db,
+            gain_on: self.state.gain_on,
             previous_mics: self.previous_mics.clone(),
         }
     }
@@ -252,17 +286,15 @@ impl Engine {
         }
     }
 
-    /// Tells the running audio how the switches stand.
-    fn apply_switches(&self) {
-        let State {
-            noise,
-            mute,
-            bypass,
-            ..
-        } = self.state;
-        self.controls.noise.store(noise, Ordering::Relaxed);
-        self.controls.mute.store(mute, Ordering::Relaxed);
-        self.controls.bypass.store(bypass, Ordering::Relaxed);
+    /// Tells the running audio how the controls stand.
+    fn apply_controls(&self) {
+        let state = &self.state;
+        let gain_db = if state.gain_on { state.gain_db } else { 0.0 };
+        self.controls.gain.set(10f32.powf(gain_db / 20.0));
+        self.controls.strength.set(state.strength / 100.0);
+        self.controls.noise.store(state.noise, Ordering::Relaxed);
+        self.controls.mute.store(state.mute, Ordering::Relaxed);
+        self.controls.bypass.store(state.bypass, Ordering::Relaxed);
     }
 
     /// Also makes the virtual cable the output while none is chosen.
@@ -318,6 +350,7 @@ impl Engine {
         self.streams.clear();
         // The old devices' levels must not show as the new ones'.
         self.levels.take();
+        self.levels.latency_ms.set(0.0);
         self.state.status = Status::Idle;
         self.state.warning = None;
         let (Some(input), Some(output)) = (&self.state.input, &self.state.output) else {
@@ -356,6 +389,14 @@ pub fn restore_default_mic(devices: impl Devices + 'static, settings_dir: impl I
     let mut engine = Engine::unstarted(devices, settings_dir.into());
     engine.list_devices();
     engine.restore_default_mic();
+}
+
+fn strength_in_range(percent: f32) -> f32 {
+    percent.clamp(0.0, 100.0)
+}
+
+fn gain_in_range(db: f32) -> f32 {
+    db.clamp(-24.0, 24.0)
 }
 
 fn find(devices: &[Device], id: &str) -> Option<Device> {

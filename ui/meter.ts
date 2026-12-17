@@ -17,16 +17,28 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 /** Height on the scale, 0 to 1: -24 dB sits halfway, so speech gets the most room. */
 const position = (db: number) => clamp(db >= -24 ? 0.5 + (db + 24) / 48 : (db + 60) / 72);
 
+export interface MeterOptions {
+  /** Read out in place of `name`, where that alone says too little. */
+  label?: string;
+  scale?: boolean;
+  /** What silence reads as. */
+  floor?: number;
+  /** Height on the meter, 0 to 1, of a reading. */
+  height?: (db: number) => number;
+}
+
 /**
  * A vertical level meter with its peak line, reading and clip warning, built
  * inside `root`. The returned function shows a new reading, or `null` while no
  * audio runs, and says what is on screen now.
  */
-export function meter(root: HTMLElement, name: string, idle: string, scale: boolean) {
+export function meter(root: HTMLElement, name: string, idle: string, options: MeterOptions = {}) {
+  const { label = `${name} level`, scale = false, floor = FLOOR, height = position } = options;
+  root.classList.add("meter");
   root.innerHTML = `
     <div class="clip-box type-label" aria-hidden="true" hidden>!</div>
     <span class="meter-name type-caption" aria-hidden="true">${name}</span>
-    <div class="meter-track" role="meter" aria-label="${name} level" aria-valuemin="-60" aria-valuemax="0">
+    <div class="meter-track" role="img" aria-label="${label}">
       <div class="meter-level"></div>
       <div class="meter-peak"></div>
     </div>
@@ -39,16 +51,16 @@ export function meter(root: HTMLElement, name: string, idle: string, scale: bool
   const peakLine = find(".meter-peak");
   const text = find(".meter-reading");
 
-  let shown = FLOOR;
-  let peak = FLOOR;
+  let shown = floor;
+  let peak = floor;
   let peakAt = 0;
   let clipUntil = 0;
   let updatedAt = 0;
 
   return (reading: Reading | null) => {
     const now = performance.now();
-    const db = reading?.db ?? FLOOR;
-    shown = reading ? Math.max(db, shown - (FALL * (now - updatedAt)) / 1000) : FLOOR;
+    const db = reading?.db ?? floor;
+    shown = reading ? Math.max(db, shown - (FALL * (now - updatedAt)) / 1000) : floor;
     updatedAt = now;
     if (!reading || db >= peak || now - peakAt > PEAK_HOLD_MS) {
       peak = db;
@@ -62,16 +74,15 @@ export function meter(root: HTMLElement, name: string, idle: string, scale: bool
       ? idle
       : clipping
         ? "Clipping"
-        : shown <= FLOOR
+        : shown <= floor
           ? "Silent"
           : `${Math.round(shown) || 0} dB`;
     clipBox.hidden = !clipping;
-    level.style.height = `${position(shown) * 100}%`;
-    peakLine.hidden = position(peak) === 0;
-    peakLine.style.bottom = `calc((100% - 2px) * ${position(peak)})`;
+    level.style.height = `${height(shown) * 100}%`;
+    peakLine.hidden = height(peak) === 0;
+    peakLine.style.bottom = `calc((100% - 2px) * ${height(peak)})`;
     if (text.textContent !== words) text.textContent = words;
-    track.setAttribute("aria-valuenow", String(Math.round(Math.max(-60, shown))));
-    track.setAttribute("aria-valuetext", words);
+    track.setAttribute("aria-label", `${label}: ${words}`);
     return { db: shown, clipping };
   };
 }

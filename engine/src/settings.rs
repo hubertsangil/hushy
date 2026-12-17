@@ -1,12 +1,12 @@
-//! What the engine remembers between runs: the chosen devices, the noise and mute
-//! switches and the default microphones it replaced.
+//! What the engine remembers between runs: the chosen devices, how the audio is
+//! tuned and the default microphones it replaced.
 
 use std::path::Path;
 use std::{fs, io};
 
 use crate::{DefaultMics, Device};
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Settings {
     pub input: Option<Device>,
     pub output: Option<Device>,
@@ -16,12 +16,23 @@ pub(crate) struct Settings {
     /// Remembered, so that a restart never puts a muted user live.
     #[serde(default)]
     pub mute: bool,
+    /// Noise cancellation strength, in percent.
+    #[serde(default = "full")]
+    pub strength: f32,
+    #[serde(default)]
+    pub gain_db: f32,
+    #[serde(default = "on")]
+    pub gain_on: bool,
     #[serde(default)]
     pub previous_mics: Option<DefaultMics>,
 }
 
 fn on() -> bool {
     true
+}
+
+fn full() -> f32 {
+    100.0
 }
 
 impl Default for Settings {
@@ -31,6 +42,9 @@ impl Default for Settings {
             output: None,
             noise: on(),
             mute: false,
+            strength: full(),
+            gain_db: 0.0,
+            gain_on: on(),
             previous_mics: None,
         }
     }

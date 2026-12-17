@@ -1,16 +1,20 @@
 //! Carries audio from the capture callback to the playback callback.
 //! Audio is mono in between: input channels are averaged, output channels get copies.
-//! Noise cancellation runs on the capture side, unless bypassed. Mute comes last,
-//! on the playback side, so that nothing gets past it.
+//! Input gain and noise cancellation run on the capture side, unless bypassed.
+//! Mute comes last, on the playback side, so that nothing gets past it.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use crate::controls::{Controls, Fader};
+use crate::controls::{Controls, Ramp, Value};
 use crate::drift::DriftReader;
 use crate::meters::Levels;
-use crate::noise::NoiseFilter;
+use crate::noise::{DELAY_SECONDS, NoiseFilter};
 use crate::{CaptureFn, PlaybackFn};
+
+/// How long muting takes, and a new gain: long enough not to click.
+const MUTE_SECONDS: f32 = 0.005;
+const GAIN_SECONDS: f32 = 0.02;
 
 pub(crate) fn pipe(
     rate: u32,
@@ -22,20 +26,39 @@ pub(crate) fn pipe(
     let cushion = rate as usize / 100;
     let mut primed = false;
     let mut drift = DriftReader::new(rate, cushion);
-    let mut filter = NoiseFilter::new(rate, controls.clone());
-    let mut fader = Fader::new(rate, controls.mute.load(Ordering::Relaxed));
+    let mut filter = NoiseFilter::new(rate, controls.clone(), levels.clone());
+    let volume = |muted: bool| if muted { 0.0 } else { 1.0 };
+    let started_muted = controls.mute.load(Ordering::Relaxed);
+    let mut fader = Ramp::new(volume(started_muted), rate, MUTE_SECONDS);
+    let target_gain = |c: &Controls| {
+        if c.bypass.load(Ordering::Relaxed) {
+            1.0
+        } else {
+            c.gain.get()
+        }
+    };
+    let mut gain = Ramp::new(target_gain(&controls), rate, GAIN_SECONDS);
+    // How long the last capture block was, for the latency.
+    let captured = Arc::new(Value::default());
+    let block = captured.clone();
+    let settings = controls.clone();
 
     let input_levels = levels.clone();
 
     let capture = Box::new(move |data: &[f32], channels: usize| {
         input_levels.input.add(data);
+        let target = target_gain(&settings);
+        let mut loudest = 0.0_f32;
         for frame in data.chunks_exact(channels) {
-            let mono = frame.iter().sum::<f32>() / channels as f32;
+            let mono = frame.iter().sum::<f32>() / channels as f32 * gain.next(target);
+            loudest = loudest.max(mono.abs());
             // Full only if playback stalled; dropping the sample is all we can do.
             filter.push(mono, &mut |s| {
                 let _ = producer.push(s);
             });
         }
+        input_levels.gained.raise(loudest);
+        block.set((data.len() / channels) as f32);
     });
 
     let playback = Box::new(move |data: &mut [f32], channels: usize| {
@@ -55,6 +78,7 @@ pub(crate) fn pipe(
             1.0
         };
         let mute = controls.mute.load(Ordering::Relaxed);
+        let waiting = consumer.slots();
         for frame in data.chunks_exact_mut(channels) {
             let sample = if primed {
                 drift.next(&mut consumer, step)
@@ -65,9 +89,19 @@ pub(crate) fn pipe(
                 primed = false;
                 drift.reset();
             }
-            frame.fill(sample.unwrap_or(0.0) * fader.next(mute));
+            // Gain can push past full scale, which devices cannot play.
+            let sample = sample.unwrap_or(0.0).clamp(-1.0, 1.0);
+            frame.fill(sample * fader.next(volume(mute)));
         }
         levels.output.add(data);
+        if primed {
+            // Gathering a capture block, waiting in the buffer, filling a playback block.
+            let samples = captured.get() + waiting as f32;
+            let cleaning =
+                controls.noise.load(Ordering::Relaxed) && !controls.bypass.load(Ordering::Relaxed);
+            let seconds = samples / rate as f32 + if cleaning { DELAY_SECONDS } else { 0.0 };
+            levels.latency_ms.set(seconds * 1000.0);
+        }
     });
 
     (capture, playback)

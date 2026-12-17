@@ -70,7 +70,11 @@ Choices so far:
 - Until the hotkeys exist, the muted and bypass sentences read "Apps hear silence. Click Muted to unmute" and "… Click Bypassed to return".
 - Mute fades over 5 ms and is remembered across restarts, so a muted user never goes live by starting Hushy. Bypass starts off.
 - A level bar rises at once and falls 30 dB a second; "Clipping" stays 2 s after the last clipped sample. The mesh dots run from 45% opacity at -60 dB to full at -18 dB.
-- Until the gain fader exists, the clipping sentence reads "! Your microphone is too loud. Lower its level in your sound settings", not "… Lower the gain".
+- A microphone that clips by itself reads "! Your microphone is too loud. Lower its level in your sound settings"; clipping added by gain reads "! Your voice is too loud. Lower the gain".
+- Gain starts at 0 dB and noise strength at 100%. While a processor is off its fader is dimmed and reads "Off".
+- Advanced view, until the EQ and the other processors exist: the Input gain, Noise and Output strips are centered at the bottom, the space above empty. It has no headline, so a line there says only what needs attention.
+- The "Removed" meter runs from 0 to 40 dB. The output "Peak" field holds the highest level for 3 s.
+- A fader also takes Page Up/Down, Home, End, and Delete for its default. A click on the track jumps there; Shift-drag moves a fifth as far.
 - While Hushy is the default microphone, a caption under the mesh sentence reads "Apps using another microphone? Choose CABLE Output in them".
 - The cable step's footnote credits VB-Audio and says VB-CABLE is donationware, as its license requires.
 

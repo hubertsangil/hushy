@@ -133,23 +133,36 @@ main {
   padding-top: 74px;
 }
 
-.meter {
+.meter,
+.fader {
+  --track: 284px;
+  position: relative;
+  width: 64px;
+  height: calc(var(--track) + 51px);
+  text-align: center;
+}
+
+#input-meter,
+#output-meter,
+#gain {
   position: absolute;
   top: 58px;
-  width: 64px;
-  height: 335px;
-  text-align: center;
 }
 
 #input-meter {
   left: 52px;
 }
 
+#gain {
+  left: 132px;
+}
+
 #output-meter {
   right: 52px;
 }
 
-.meter-name {
+.meter-name,
+.fader-name {
   display: block;
   color: var(--text-secondary);
 }
@@ -159,7 +172,7 @@ main {
   top: 24px;
   left: 28px;
   width: 8px;
-  height: 284px;
+  height: var(--track);
   border-radius: var(--radius-sm);
   background: var(--meter-track);
 }
@@ -210,7 +223,7 @@ main {
 
 .meter-reading {
   position: absolute;
-  top: 318px;
+  top: calc(var(--track) + 34px);
   left: 0;
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -388,6 +401,274 @@ main {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
+}
+
+.segmented {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  width: 200px;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transform: translateX(-50%);
+}
+
+.segmented button {
+  flex: 1;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.fader-track {
+  position: absolute;
+  top: 24px;
+  left: 30px;
+  width: 4px;
+  height: var(--track);
+  border-radius: 2px;
+  background: var(--meter-track);
+  touch-action: none;
+}
+
+/* A wider target than the line. */
+.fader-track::before {
+  content: "";
+  position: absolute;
+  inset: -7px -16px;
+}
+
+.fader-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--meter-fill);
+  pointer-events: none;
+}
+
+.fader-thumb {
+  position: absolute;
+  bottom: calc(var(--at) * 100% - 7px);
+  left: -12px;
+  width: 28px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--meter-fill);
+}
+
+.fader-thumb::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 2px;
+  background: var(--action-text);
+}
+
+.fader-tick {
+  position: absolute;
+  top: calc(24px + (1 - var(--at)) * var(--track));
+  left: 20px;
+  width: 24px;
+  height: 1px;
+  background: var(--border-strong);
+  color: var(--text-secondary);
+  pointer-events: none;
+  text-indent: 32px;
+  white-space: nowrap;
+  line-height: 0;
+}
+
+.fader-value,
+.fader-input {
+  position: absolute;
+  top: calc(var(--track) + 34px);
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fader-input {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  user-select: text;
+}
+
+.fader.off .fader-fill,
+.fader.off .fader-thumb {
+  background: var(--text-disabled);
+}
+
+/* The Advanced view: selectors and main buttons over one strip per processor. */
+.top-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.top-bar #noise-button {
+  gap: 10px;
+  width: 160px;
+  margin-left: auto;
+  padding: 0;
+}
+
+.top-bar .switches {
+  margin-left: 0;
+}
+
+.top-bar .menu {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+  z-index: 1;
+}
+
+#notice {
+  flex: 1;
+  padding-top: var(--space-7);
+  text-align: center;
+}
+
+.strips {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 148px;
+  height: 292px;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.strip header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  margin: var(--space-1) var(--space-1) var(--space-2);
+}
+
+.strip-columns {
+  display: flex;
+  justify-content: center;
+}
+
+.strip .meter,
+.strip .fader {
+  --track: 132px;
+  width: 66px;
+}
+
+/* Only the output's level is also given as a number. */
+#gained-meter .meter-reading,
+#removed-meter .meter-reading {
+  display: none;
+}
+
+#gained-meter,
+#removed-meter,
+#strength,
+#strip-gain {
+  margin-bottom: var(--space-1);
+}
+
+.field {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.field span:first-child {
+  color: var(--text-secondary);
+}
+
+#send-to .dropdown {
+  width: 100%;
+}
+
+/* One line, the size of the fields above it. */
+#send-to .dropdown-button {
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+#send-to .dropdown-button::before {
+  content: "Send to";
+  font-family: var(--font-family-sans);
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+#send-to .dropdown-text {
+  text-align: right;
+}
+
+#send-to .dropdown-text .type-caption {
+  display: none;
+}
+
+#send-to .dropdown-text .type-label {
+  font-size: var(--font-size-caption);
+}
+
+#send-to .menu {
+  right: 0;
+  left: auto;
+}
+
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--text-secondary);
+}
+
+.toggle[aria-checked="true"] {
+  background: var(--action-bg);
+}
+
+.toggle[aria-checked="true"]::after {
+  left: 19px;
+  background: var(--action-text);
 }
 
 .switches {

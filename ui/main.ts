@@ -5,6 +5,7 @@ import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
 import { dropdown, type Option } from "./dropdown";
+import { fader } from "./fader";
 import { meter, type Reading } from "./meter";
 
 /** Mirrors the engine's `State`. */
@@ -16,6 +17,9 @@ interface State {
   status: "idle" | "running" | "failed";
   warning: string | null;
   noise: boolean;
+  strength: number;
+  gain_db: number;
+  gain_on: boolean;
   mute: boolean;
   bypass: boolean;
   cable: Option | null;
@@ -24,7 +28,8 @@ interface State {
 
 type Command =
   | { type: "select_input" | "select_output"; value: string }
-  | { type: "set_noise" | "set_mute" | "set_bypass"; value: boolean }
+  | { type: "set_noise" | "set_mute" | "set_bypass" | "set_gain_on"; value: boolean }
+  | { type: "set_gain" | "set_strength"; value: number }
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -37,10 +42,22 @@ const otherApps = $("#other-apps");
 const mute = $<HTMLButtonElement>("#mute");
 const bypass = $<HTMLButtonElement>("#bypass");
 let current: State | null = null;
-let clipping = false;
+/** Why the voice is too loud, while it is. */
+let tooLoud: string | null = null;
 
-async function send(command: Command) {
-  render(await invoke<State>("send", { command }));
+/** Commands not yet sent; a newer one of a kind replaces the older. */
+const queued = new Map<Command["type"], Command>();
+let sending: Promise<void> | null = null;
+
+/** One at a time, so that a dragged fader never builds up a backlog. */
+function send(command: Command) {
+  queued.set(command.type, command);
+  return (sending ??= (async () => {
+    for (const [type, next] of queued) {
+      queued.delete(type);
+      render(await invoke<State>("send", { command: next }));
+    }
+  })().finally(() => (sending = null)));
 }
 
 const refresh = () => send({ type: "refresh" });
@@ -80,7 +97,6 @@ function describe(state: State): { text: [string, string]; lit: boolean } {
       : noise
         ? ["Noise cancelling on", "Click the mesh to turn it off"]
         : ["Noise cancelling off", "Click the mesh to turn it on"];
-  const tooLoud = clipping ? "Your microphone is too loud. Lower its level in your sound settings" : null;
   const trouble = warning ?? tooLoud;
   return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise && !state.mute && !state.bypass };
 }
@@ -95,6 +111,7 @@ function render(state: State) {
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
   mesh.classList.toggle("muted", state.mute);
+  renderAdvanced(state, text);
   showSwitch(mute, state.mute, "Mute", "Muted");
   showSwitch(bypass, state.bypass, "Bypass", "Bypassed");
   setupCable.hidden = state.cable !== null;
@@ -120,25 +137,117 @@ mesh.addEventListener("click", () => {
   if (current) void send({ type: "set_noise", value: !current.noise });
 });
 
+// Gain, noise strength and the Advanced view.
+
+const signed = (db: number) => `${db > 0 ? "+" : ""}${db.toFixed(1)} dB`;
+const gainFader = (root: HTMLElement, tick?: string) =>
+  fader(root, {
+    name: "Gain",
+    label: "Input gain",
+    min: -24,
+    max: 24,
+    step: 0.5,
+    fine: 0.1,
+    initial: 0,
+    format: signed,
+    tick,
+    change: (value) => void send({ type: "set_gain", value }),
+  });
+const showGain = [gainFader($("#gain"), "0 dB"), gainFader($("#strip-gain"))];
+const showStrength = fader($("#strength"), {
+  name: "Strength",
+  label: "Noise cancellation strength",
+  min: 0,
+  max: 100,
+  step: 1,
+  fine: 1,
+  initial: 100,
+  format: (percent) => `${Math.round(percent)}%`,
+  change: (value) => void send({ type: "set_strength", value }),
+});
+
+const noiseButton = $<HTMLButtonElement>("#noise-button");
+const gainOn = $("#gain-on");
+const noiseOn = $("#noise-on");
+
+function renderAdvanced(state: State, [title, sentence]: [string, string]) {
+  // While a change is still on its way, the faders are ahead of the engine.
+  if (!queued.size) {
+    for (const show of showGain) show(state.gain_db, !state.gain_on);
+    showStrength(state.strength, !state.noise);
+  }
+  gainOn.setAttribute("aria-checked", String(state.gain_on));
+  noiseOn.setAttribute("aria-checked", String(state.noise));
+  noiseButton.setAttribute("aria-pressed", String(state.noise));
+  noiseButton.classList.toggle("primary", state.noise);
+  noiseButton.querySelector("span")!.textContent = state.noise ? "Noise cancel on" : "Noise cancel off";
+  // This view has no headline, so only what needs attention is said.
+  const attention = state.status !== "running" || state.cable === null || sentence.startsWith("!");
+  // The selectors are not below here, as they are under the Simple view's sentence.
+  const said = `${title}. ${sentence.replace(/^! /, "").replace(" below", "")}`;
+  $("#notice").textContent = attention ? `! ${said}` : "";
+}
+
+const toggleNoise = () => {
+  if (current) void send({ type: "set_noise", value: !current.noise });
+};
+noiseButton.addEventListener("click", toggleNoise);
+noiseOn.addEventListener("click", toggleNoise);
+gainOn.addEventListener("click", () => {
+  if (current) void send({ type: "set_gain_on", value: !current.gain_on });
+});
+
 // The level meters.
 
-const showInputLevel = meter($("#input-meter"), "Input", "No input", true);
-const showOutputLevel = meter($("#output-meter"), "Output", "Silent", false);
+const showInputLevel = meter($("#input-meter"), "Input", "No input", { scale: true });
+const showOutputLevel = meter($("#output-meter"), "Output", "Silent");
+const showGained = meter($("#gained-meter"), "Level", "No input", { label: "Level after gain" });
+const showRemoved = meter($("#removed-meter"), "Removed", "Nothing", {
+  label: "Noise removed",
+  floor: 0,
+  height: (db) => Math.min(1, db / 40),
+});
+const showLevel = meter($("#level-meter"), "Level", "Silent", { label: "Output level" });
+/** How long the output peak stays up. */
+const PEAK_MS = 3000;
+let peak = { db: -120, at: 0 };
 let reading = false;
 
 async function updateMeters() {
   if (reading || document.hidden || !current) return;
   reading = true;
   try {
-    const meters = await invoke<{ input: Reading; output: Reading }>("meters");
+    const meters = await invoke<{
+      input: Reading;
+      output: Reading;
+      gained: Reading;
+      removed_db: number;
+      latency_ms: number;
+    }>("meters");
     const running = current.status === "running";
     const input = showInputLevel(running ? meters.input : null);
     showOutputLevel(running ? meters.output : null);
+    showLevel(running ? meters.output : null);
+    const gained = showGained(running ? meters.gained : null);
+    showRemoved(running ? { db: meters.removed_db, clipped: false } : null);
+    const now = performance.now();
+    if (!running || meters.output.db >= peak.db || now - peak.at > PEAK_MS) {
+      peak = { db: running ? meters.output.db : -120, at: now };
+    }
+    $("#peak").textContent = peak.db > -120 ? `${Math.round(peak.db) || 0} dB` : "–";
+    const latency = running && meters.latency_ms > 0 ? `${Math.round(meters.latency_ms)} ms` : "–";
+    $("#latency").textContent = latency;
     // The mesh follows the voice: dim in silence, full from -18 dB up.
     const glow = Math.min(1, Math.max(0, (input.db + 60) / 42));
     mesh.style.setProperty("--mesh-glow", String(0.45 + 0.55 * glow));
-    if (input.clipping !== clipping) {
-      clipping = input.clipping;
+    // Lowering the gain cannot help a microphone that clips by itself.
+    const loud = input.clipping
+      ? "Your microphone is too loud. Lower its level in your sound settings"
+      : gained.clipping
+        ? "Your voice is too loud. Lower the gain"
+        : null;
+    if (loud !== tooLoud) {
+      tooLoud = loud;
       render(current);
     }
   } finally {
@@ -148,15 +257,45 @@ async function updateMeters() {
 
 setInterval(() => void updateMeters(), 1000 / 30);
 
-// The cable setup view.
+// The views, and the cable setup.
 
 const simpleView = $("#simple");
+const advancedView = $("#advanced");
+const views = $("#views");
+let advanced = false;
+
+/** The selectors and switches are the same elements in both views, moved over. */
+function arrange() {
+  const [input, output, switches] = [$("#input"), $("#output"), $(".switches")];
+  if (advanced) {
+    $(".top-bar").prepend(input);
+    $(".top-bar").append(switches);
+    $("#send-to").append(output);
+  } else {
+    $(".bottom-bar").append(input, output, switches);
+  }
+  $("#show-simple").setAttribute("aria-pressed", String(!advanced));
+  $("#show-advanced").setAttribute("aria-pressed", String(advanced));
+}
+
+function showView(toAdvanced: boolean) {
+  advanced = toAdvanced;
+  arrange();
+  simpleView.hidden = advanced;
+  advancedView.hidden = !advanced;
+}
+
+$("#show-simple").addEventListener("click", () => showView(false));
+$("#show-advanced").addEventListener("click", () => showView(true));
+
 const setupView = $("#setup");
 const viewName = $("#view-name");
 const done = $<HTMLButtonElement>("#done");
 
 function showSetup(open: boolean) {
-  simpleView.hidden = open;
+  simpleView.hidden = open || advanced;
+  advancedView.hidden = open || !advanced;
+  views.hidden = open;
   setupView.hidden = !open;
   viewName.hidden = !open;
   done.hidden = !open;
