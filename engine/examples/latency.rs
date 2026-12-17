@@ -32,7 +32,8 @@ fn main() -> Result<(), String> {
     let cable_out = pick(&devices.inputs(), record_name)?;
 
     let settings = std::env::temp_dir().join("hushy-latency");
-    let mut engine = Engine::new(SystemDevices, &settings);
+    let mut running = Running(Engine::new(SystemDevices, &settings));
+    let engine = &mut running.0;
     engine.send(Command::SelectInput(mic.id.clone()));
     engine.send(Command::SelectOutput(cable_in.id.clone()));
     engine.send(Command::SetNoise(true));
@@ -53,7 +54,8 @@ fn main() -> Result<(), String> {
         mic.name, cable_out.name
     );
     std::thread::sleep(Duration::from_secs(SECONDS));
-    engine.quit();
+    let estimate = engine.meters().latency_ms;
+    drop(running);
 
     let said = said.lock().unwrap().clone();
     let heard = heard.lock().unwrap().clone();
@@ -71,7 +73,18 @@ fn main() -> Result<(), String> {
         "Added latency: {:.1} ms",
         samples as f32 * 1000.0 / said_rate as f32
     );
+    println!("Hushy's own estimate: {estimate:.1} ms");
     Ok(())
+}
+
+/// Quits the engine however this run ends, so that an error does not leave
+/// the cable as the default microphone.
+struct Running(Engine);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.quit();
+    }
 }
 
 fn pick(devices: &[Device], name: &str) -> Result<Device, String> {

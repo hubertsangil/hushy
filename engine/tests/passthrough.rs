@@ -137,6 +137,25 @@ fn audio_that_piles_up_is_skipped_so_delay_stays_bounded() {
 }
 
 #[test]
+fn audio_that_arrives_before_the_output_starts_is_not_kept_as_delay() {
+    let fake = FakeDevices::standard();
+    let settings = tempfile::tempdir().unwrap();
+    let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
+    select(&mut engine, "usb", "speakers");
+
+    // The microphone opens first: 40 ms arrives before the output first asks.
+    let signal = ramp(BLOCK * 4);
+    for block in signal.chunks(BLOCK) {
+        fake.speak("usb", block, 1);
+    }
+    let heard = fake.hear("speakers", BLOCK, 1);
+
+    // Only the block being played and the cushion behind it are left.
+    assert_eq!(heard, &signal[2 * BLOCK..3 * BLOCK]);
+}
+
+#[test]
 fn a_device_that_cannot_open_is_reported() {
     let fake = FakeDevices::standard();
     fake.break_device("speakers");

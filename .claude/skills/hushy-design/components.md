@@ -12,7 +12,7 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Small button | 56 × 28, radius 6, caption | `--bg-raised` | | Preset row Delete |
 | Text action | caption | `--text-secondary`, no fill | | Duplicate, Rename |
 | Toggle | 36 × 20, full; knob 14, inset 3 | track `--bg-raised`, knob `--text-secondary` left | track `--action-bg`, knob `--action-text` right | `role="switch"` |
-| Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced 200 wide; Raw/Processed; EQ filter type (h 28, inset 2, track `--bg-canvas`) |
+| Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced 200 wide; Raw/Processed; Pad/Fine tune (h 28, inset 2, track `--bg-canvas`); EQ filter type (h 28, inset 2, track `--bg-canvas`) |
 | Play button | circle 64 | | `--action-bg` | Test clip |
 
 ## Fields and menus
@@ -34,6 +34,8 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Level meter (vertical) | 8 wide, radius 4; track `--meter-track`, level `--meter-fill`, peak line 8 × 2; scale 0 / -24 / -60; reading below |
 | Level meter (horizontal) | 8 high, radius 4 (tray, setup rows) |
 | Meter readings | dB value, `Clipping` (with an inverted `!` box above the meter), `No input`, `Silent` |
+| Voice pad | 496 × 160, radius 12, `--bg-canvas`; dot grid 20 × 22 pitch, dots 2 `--text-disabled`, swelling to 7 `--text-secondary` near the square; square 22, radius 4, `--action-bg`; neutral mark a 14 ring; caption labels Warm, Bright, More room, Neutral |
+| Voice readout | subtitle sentence; two value fields 184 × 28 (Tone, Room); spot buttons 88 × 32, radius 8; tone preview curve 160 wide; Hold to compare 128 × 32, Reset 72 × 32 |
 | EQ graph | grid 1 px `--border-subtle`, ±12 dB, log frequency 50 Hz to 10 kHz labels; curve `--text-primary`; points 18 circle, `--bg-raised` with 1 px ring and band number; active point inverted with a 30 ring; tooltip 172 × 24, radius 4, inverted: `6.0 kHz  -7.0 dB  Q 0.71` |
 | Processor strip | 148 × 292, radius 12, `--bg-surface`; label-type name and toggle on top; faders and meters; value fields at the bottom |
 | Waveform | bars 4 wide, radius 2, 8 pitch; played `--text-primary`, unplayed `--text-disabled`; 2 px playhead |

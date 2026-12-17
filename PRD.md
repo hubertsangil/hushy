@@ -1,6 +1,6 @@
 # Hushy: Product Requirements Document
 
-2026-12-16
+2026-12-17
 
 ## 1. Introduction
 
@@ -41,6 +41,8 @@ Version 1 does not include these functions:
 | Virtual cable | A software audio device that moves sound from one application to a different application |
 | Processing chain | The series of audio processors that change the microphone signal |
 | Preset | A saved set of processing settings |
+| Voice pad | A square pad that sets the tone (left and right) and the room sound (up) with one point |
+| Room | A short reverb that makes the voice sound as if it is in a room |
 | Bypass | A state in which the tool sends the signal without changes |
 | Latency | The delay between the input signal and the output signal |
 | DSP | Digital signal processing |
@@ -55,7 +57,7 @@ The primary user is the owner of the laptop. The user speaks in voice calls and 
 | --- | --- | --- |
 | UC1 | Stop background noise during a call | The user sets noise cancellation to on with a hotkey. |
 | UC2 | Stop all sound from the microphone | The user mutes the microphone with a hotkey. |
-| UC3 | Make the voice clearer | The user changes the EQ and the dynamics settings. |
+| UC3 | Make the voice clearer | The user moves the square on the voice pad, or changes the EQ and the dynamics settings. |
 | UC4 | Compare the processed sound with the raw sound | The user records a clip and plays both versions. |
 | UC5 | Change the settings for a different task | The user selects a preset. |
 
@@ -70,7 +72,7 @@ flowchart LR
     mic[Microphone] --> gain
     subgraph engine [Audio engine]
         direction LR
-        gain[Input gain] --> nc[Noise cancel] --> eq[EQ] --> gate[Gate] --> comp[Compressor] --> lim[Limiter]
+        gain[Input gain] --> nc[Noise cancel] --> eq[EQ] --> gate[Gate] --> comp[Compressor] --> room[Room] --> lim[Limiter]
     end
     lim --> cable[Virtual cable] --> apps[Discord, games, OBS]
 ```
@@ -81,7 +83,7 @@ flowchart LR
 | User interface | Web technologies (HTML, CSS, TypeScript) |
 | Audio input and output | Rust, with the `cpal` library |
 | Noise cancellation | `nnnoiseless`, a Rust version of RNNoise |
-| EQ, gate, compressor, limiter | Custom Rust DSP code |
+| EQ, gate, compressor, room, limiter | Custom Rust DSP code |
 | Virtual cable, Windows | VB-CABLE |
 | Virtual cable, macOS | BlackHole |
 | Settings storage | Local files in the user data folder |
@@ -104,7 +106,7 @@ The user accepted the default hotkeys. The numeric ranges and other default valu
 
 ### 3.2 Processing chain
 
-The tool must process the signal in this sequence: input gain, noise cancellation, EQ, gate, compressor, limiter.
+The tool must process the signal in this sequence: input gain, noise cancellation, EQ (voice tone, then the five bands), gate, compressor, room, limiter.
 
 - FR-10: The user must be able to set each processor to on or off.
 - FR-11: The input gain range must be -24 dB to +24 dB.
@@ -118,6 +120,9 @@ The tool must process the signal in this sequence: input gain, noise cancellatio
 - FR-19: The compressor must have threshold, ratio, attack, release and makeup gain controls.
 - FR-20: The limiter must have a ceiling control. The default ceiling is -1 dBFS.
 - FR-21: A setting change must apply while the audio runs, without clicks or dropouts.
+- FR-22: The voice tone range must be -100 (warm) to +100 (bright). The default is 0, which changes nothing. Tone must not change the settings of the five bands.
+- FR-23: The room range must be 0% to 100%. The default is 0%, which turns the reverb off. The reverb must not delay the direct sound.
+- FR-24: The tool must have the spots Natural, Warm, Clear and Studio, which set tone and room. [docs/voice-pad.md](docs/voice-pad.md) gives their values.
 
 ### 3.3 Mute and bypass
 
@@ -167,7 +172,9 @@ Components have no borders; a border shows only a selected state. The only typef
 
 - UI-01: The main window must show the microphone selector, the preset selector and the meters at all times.
 - UI-02: The noise cancellation switch and the mute button must be the most visible controls.
-- UI-03: The EQ must show a curve. The user drags a point to change the frequency and the gain.
+- UI-03: The voice panel must open with the voice pad. The user drags a square: right is brighter, left is warmer, up adds room. A mark shows the neutral position.
+- UI-10: The voice panel must have a Fine tune view with the EQ curve. The user drags a point to change the frequency and the gain.
+- UI-11: The voice pad must show its result in words and in values, and must show a Reset button and a Hold to compare button.
 - UI-04: The user must be able to type an exact value for each control.
 - UI-05: A double-click on a control must set its default value.
 - UI-06: The user must be able to use all controls with a keyboard.
@@ -214,8 +221,8 @@ The user must approve the software installations before the work starts. These a
 | Phase | Content | Exit condition |
 | --- | --- | --- |
 | 1 | Input, noise cancellation, virtual cable output, on/off switch | Discord receives clean sound. Latency is measured. |
-| 2 | Gain, EQ, meters | The user can tune the sound in the window. |
-| 3 | Gate, compressor, limiter | All processors operate without dropouts. |
+| 2 | Gain, EQ, voice pad tone, meters | The user can tune the sound in the window. |
+| 3 | Gate, compressor, room, limiter | All processors operate without dropouts. |
 | 4 | Presets, test clip, tray, hotkeys, start with the computer, installer with VB-CABLE | All Windows acceptance tests pass. |
 | 5 | macOS build and tests on the MacBook Air of the user | All macOS acceptance tests pass. |
 | 6 | Open-source release | Requirements OS-01 through OS-04 are complete. |
@@ -232,6 +239,8 @@ The user must approve the software installations before the work starts. These a
 - [ ] AT-08: Run the tool for 4 hours. No dropouts occur.
 - [ ] AT-09: Measure latency, processor load and memory. The values agree with section 5.
 - [ ] AT-10: Do tests AT-01 through AT-09 on macOS.
+- [ ] AT-11: Move the square from warm to bright while you speak. The recorded clip changes from darker to clearer, without clicks.
+- [ ] AT-12: Set room to 0%. The clip has no added echo. Set it to 100%. The echo is audible and the words stay clear.
 
 ## 9. Risks
 
@@ -241,6 +250,7 @@ The user must approve the software installations before the work starts. These a
 | Input and output clocks drift | Clicks or dropouts occur after some time | Add a buffer with sample rate correction. |
 | The application stops | Other applications receive no sound | Restart the engine after an error and show a warning. |
 | Double processing with Equalizer APO | The voice sounds unnatural | Tell the user to turn off APO for the microphone. |
+| Room sound makes speech hard to understand in calls | Listeners miss words. | The default is 0%. Limit the wet level and the decay. |
 | Bluetooth hands-free microphone | Sound quality is low | Show a warning for this device type. |
 | The tool stops suddenly while the virtual cable is the default microphone | Applications that use the default microphone receive no sound. | Restore the previous default devices at the next start (FR-09). |
 | Windows has no documented interface to set the default device | A Windows update can stop FR-08. | Tell the user to select CABLE Output if the change fails. |
@@ -257,6 +267,7 @@ The user must approve the software installations before the work starts. These a
 | OI-02 | Which Mac is available for tests? | MacBook Air, M2, 16 GB, macOS 27 |
 | OI-03 | Are the default hotkeys and the targets in section 5 acceptable? | Yes, for now |
 | OI-04 | Will other persons receive the tool? | Yes. The project becomes open source. |
+| OI-10 | How does the user shape the voice? | With the voice pad. The five-band curve stays as Fine tune. |
 | OI-08 | Does the tool process the sound on the microphone device, without a virtual cable? | No. This needs a Windows audio processing object, which is fragile on devices of other vendors, and macOS has no known equivalent. The tool keeps the virtual cable and makes its setup automatic. |
 
 ### 10.2 Open items

@@ -39,7 +39,7 @@ Black and white, Geist set tight, depth from gray steps. Source of truth: the Pe
 The window is 960 × 640. A 43 px title bar plus 1 px divider holds the mark and name (left), the Simple/Advanced switch (center, main views only), then test, settings, minimize and close (right). Sub-views (Setup, Test, Settings) show their name beside "Hushy" and replace the switch and tools with a Done button. Page margin is 16 in the main views and 48 in Settings and Test.
 
 - **Simple view:** input meter and gain fader left, mic mesh and status centered, output meter right, bottom bar with microphone, preset, Mute and Bypass.
-- **Advanced view:** selectors and the three main buttons on top, EQ panel, then six equal strips in processing order (Input gain, Noise, Gate, Compressor, Limiter, Output).
+- **Advanced view:** selectors and the three main buttons on top, Voice panel (Pad or Fine tune), then six equal strips in processing order (Input gain, Noise, Gate, Compressor, Limiter, Output).
 
 Microphone selector, preset selector and meters stay visible in both.
 
@@ -49,6 +49,7 @@ Microphone selector, preset selector and meters stay visible in both.
 | --- | --- |
 | Drag a fader | Value changes live; Shift gives fine steps |
 | Scroll over a fader | 0.5 dB steps, or 1 for other units |
+| Drag on the voice pad | Sets tone (across) and room (up) |
 | Drag an EQ point | Sets frequency and gain; scroll over it sets Q |
 | Double-click a control | Restores its default |
 | Click a value | Type an exact number; Enter applies, Esc cancels |
@@ -70,7 +71,14 @@ Choices so far:
 - Until the hotkeys exist, the muted and bypass sentences read "Apps hear silence. Click Muted to unmute" and "… Click Bypassed to return".
 - Mute fades over 5 ms and is remembered across restarts, so a muted user never goes live by starting Hushy. Bypass starts off.
 - A level bar rises at once and falls 30 dB a second; "Clipping" stays 2 s after the last clipped sample. The mesh dots run from 45% opacity at -60 dB to full at -18 dB.
-- Until the gain fader exists, the clipping sentence reads "! Your microphone is too loud. Lower its level in your sound settings", not "… Lower the gain".
+- A microphone that clips by itself reads "! Your microphone is too loud. Lower its level in your sound settings"; clipping added by gain reads "! Your voice is too loud. Lower the gain".
+- Gain starts at 0 dB and noise strength at 100%. While a processor is off its fader is dimmed and reads "Off".
+- Advanced view, until the other processors exist: the Input gain, Noise and Output strips are centered at the bottom, under the EQ panel. It has no headline, so a line over the EQ graph says only what needs attention.
+- Voice panel: opens on Pad; the last view is remembered. Values, spots and keys are in [`docs/voice-pad.md`](../../../docs/voice-pad.md). Images: `advanced.png` (Pad), `advanced-fine-tune.png`.
+- EQ (Fine tune): five bands, ±12 dB (the height of the graph), Q 0.1 to 10. The graph spans 20 Hz to 20 kHz. All bands start flat: low shelf 100 Hz, peaks 250 Hz, 1 kHz and 4 kHz, high shelf 8 kHz. Band 3 starts selected and the tooltip stays on the selected band; its values are clicked to type one. Every point sits on the curve (all bands plus tone), and the window draws that curve itself (`ui/curve.ts`) so it never trails a dragged point; a dragged point keeps up with the pointer. The tooltip shows the band's own gain, under the point for a cut. A pass filter's point moves only sideways and shows no gain. While the EQ is off the curve is dashed and dimmed.
+- A focused EQ point moves with the arrow keys (0.5 dB, about a twelfth of an octave; Shift for fine), takes Page Up/Down for Q and Delete to reset. Shift-drag moves a fifth as far.
+- The "Removed" meter runs from 0 to 40 dB. The output "Peak" field holds the highest level for 3 s.
+- A fader also takes Page Up/Down, Home, End, and Delete for its default. A click on the track jumps there; Shift-drag moves a fifth as far.
 - While Hushy is the default microphone, a caption under the mesh sentence reads "Apps using another microphone? Choose CABLE Output in them".
 - The cable step's footnote credits VB-Audio and says VB-CABLE is donationware, as its license requires.
 

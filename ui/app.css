@@ -133,23 +133,36 @@ main {
   padding-top: 74px;
 }
 
-.meter {
+.meter,
+.fader {
+  --track: 284px;
+  position: relative;
+  width: 64px;
+  height: calc(var(--track) + 51px);
+  text-align: center;
+}
+
+#input-meter,
+#output-meter,
+#gain {
   position: absolute;
   top: 58px;
-  width: 64px;
-  height: 335px;
-  text-align: center;
 }
 
 #input-meter {
   left: 52px;
 }
 
+#gain {
+  left: 132px;
+}
+
 #output-meter {
   right: 52px;
 }
 
-.meter-name {
+.meter-name,
+.fader-name {
   display: block;
   color: var(--text-secondary);
 }
@@ -159,7 +172,7 @@ main {
   top: 24px;
   left: 28px;
   width: 8px;
-  height: 284px;
+  height: var(--track);
   border-radius: var(--radius-sm);
   background: var(--meter-track);
 }
@@ -210,7 +223,7 @@ main {
 
 .meter-reading {
   position: absolute;
-  top: 318px;
+  top: calc(var(--track) + 34px);
   left: 0;
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -388,6 +401,608 @@ main {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
+}
+
+.segmented {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  width: 200px;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transform: translateX(-50%);
+}
+
+.segmented button {
+  flex: 1;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.fader-track {
+  position: absolute;
+  top: 24px;
+  left: 30px;
+  width: 4px;
+  height: var(--track);
+  border-radius: 2px;
+  background: var(--meter-track);
+  touch-action: none;
+}
+
+/* A wider target than the line. */
+.fader-track::before {
+  content: "";
+  position: absolute;
+  inset: -7px -16px;
+}
+
+.fader-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--meter-fill);
+  pointer-events: none;
+}
+
+.fader-thumb {
+  position: absolute;
+  bottom: calc(var(--at) * 100% - 7px);
+  left: -12px;
+  width: 28px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--meter-fill);
+}
+
+.fader-thumb::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 2px;
+  background: var(--action-text);
+}
+
+.fader-tick {
+  position: absolute;
+  top: calc(24px + (1 - var(--at)) * var(--track));
+  left: 20px;
+  width: 24px;
+  height: 1px;
+  background: var(--border-strong);
+  color: var(--text-secondary);
+  pointer-events: none;
+  text-indent: 32px;
+  white-space: nowrap;
+  line-height: 0;
+}
+
+.fader-value,
+.fader-input {
+  position: absolute;
+  top: calc(var(--track) + 34px);
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fader-input {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  user-select: text;
+}
+
+.fader.off .fader-fill,
+.fader.off .fader-thumb {
+  background: var(--text-disabled);
+}
+
+/* The Advanced view: selectors and main buttons over one strip per processor. */
+.top-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.top-bar #noise-button {
+  gap: 10px;
+  width: 160px;
+  margin-left: auto;
+  padding: 0;
+}
+
+.top-bar .switches {
+  margin-left: 0;
+}
+
+.top-bar .menu {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+  z-index: 1;
+}
+
+.eq-area {
+  position: relative;
+  flex: 1;
+  margin-top: var(--space-2);
+}
+
+/* This view has no headline; what needs attention is said over the graph. */
+#notice {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  max-width: 880px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#notice:empty {
+  display: none;
+}
+
+/* The equalizer: a header over a graph, with a point for each band. */
+.eq {
+  position: relative;
+  isolation: isolate;
+  width: 928px;
+  height: 216px;
+  margin: 0 auto;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.eq header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.eq-hint,
+.eq-band {
+  color: var(--text-secondary);
+}
+
+.eq-hint {
+  margin-left: var(--space-3);
+}
+
+/* Pad or Fine tune, and what belongs to only one of them. */
+.eq:not(.fine) :is(.eq-fine, .eq-band, .eq-kinds),
+.eq.fine .pad {
+  display: none;
+}
+
+.eq:not(.fine) .toggle {
+  margin-left: auto;
+}
+
+.eq-views {
+  display: flex;
+  height: 28px;
+  margin-left: var(--space-3);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.eq-views button {
+  width: 82px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.eq-views button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-band {
+  margin-left: auto;
+}
+
+.eq-kinds {
+  display: flex;
+  height: 28px;
+  margin-right: var(--space-2);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.eq-kinds button {
+  width: 78px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.eq-kinds button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-graph {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.eq-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.eq-labels {
+  fill: var(--text-secondary);
+}
+
+.eq-curve {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+/* Off: the shape stays, broken, since the voice does not take it. */
+.eq.off .eq-curve {
+  stroke: var(--text-disabled);
+  stroke-dasharray: 4 4;
+}
+
+.eq-point {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+  line-height: 1;
+  text-align: center;
+  touch-action: none;
+}
+
+/* A wider target than the circle. */
+.eq-point::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: var(--radius-full);
+}
+
+.eq-point[aria-pressed="true"] {
+  z-index: 1;
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.eq-point[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+}
+
+.eq-point:focus-visible {
+  outline-offset: 8px;
+}
+
+.eq-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 172px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eq-tip button:focus-visible,
+.eq-tip input:focus-visible {
+  outline-color: var(--action-text);
+  outline-offset: -2px;
+}
+
+.eq-tip input {
+  width: 56px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-family-sans);
+  text-align: center;
+  user-select: text;
+}
+
+/* The voice pad and what sits beside it, placed in the panel's own pixels. */
+.pad > * {
+  position: absolute;
+}
+
+.pad .button {
+  justify-content: center;
+  height: 32px;
+  min-width: 0;
+  padding: 0;
+}
+
+.pad .button:not(.primary) {
+  background: var(--bg-raised);
+}
+
+.pad-area {
+  top: 44px;
+  left: 16px;
+  width: 496px;
+  height: 160px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pad-area svg {
+  display: block;
+}
+
+.pad-area circle {
+  fill: var(--text-disabled);
+}
+
+.pad-area circle.near {
+  fill: var(--text-secondary);
+}
+
+.pad-area circle.pad-neutral {
+  fill: none;
+  stroke: var(--text-secondary);
+}
+
+.pad-words {
+  fill: var(--text-secondary);
+}
+
+.pad-thumb {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: var(--radius-sm);
+  background: var(--action-bg);
+  cursor: grab;
+}
+
+.pad-said {
+  top: 44px;
+  left: 536px;
+}
+
+.pad-fields {
+  top: 72px;
+  left: 536px;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pad-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 184px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+}
+
+.pad-field input {
+  width: 100px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: text;
+}
+
+.pad-spots {
+  top: 112px;
+  left: 536px;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pad-spots .button {
+  width: 88px;
+}
+
+.pad-curve {
+  top: 156px;
+  left: 536px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.pad .pad-compare {
+  top: 164px;
+  left: 704px;
+  width: 128px;
+}
+
+.pad .pad-reset {
+  top: 164px;
+  left: 840px;
+  width: 72px;
+}
+
+.eq.off .pad-thumb {
+  background: var(--text-disabled);
+}
+
+.eq.off .pad-curve {
+  stroke: var(--text-disabled);
+  stroke-dasharray: 4 4;
+}
+
+.strips {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 148px;
+  height: 292px;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.strip header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  margin: var(--space-1) var(--space-1) var(--space-2);
+}
+
+.strip-columns {
+  display: flex;
+  justify-content: center;
+}
+
+.strip .meter,
+.strip .fader {
+  --track: 132px;
+  width: 66px;
+}
+
+/* Only the output's level is also given as a number. */
+#gained-meter .meter-reading,
+#removed-meter .meter-reading {
+  display: none;
+}
+
+#gained-meter,
+#removed-meter,
+#strength,
+#strip-gain {
+  margin-bottom: var(--space-1);
+}
+
+.field {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.field span:first-child {
+  color: var(--text-secondary);
+}
+
+#send-to .dropdown {
+  width: 100%;
+}
+
+/* One line, the size of the fields above it. */
+#send-to .dropdown-button {
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+#send-to .dropdown-button::before {
+  content: "Send to";
+  font-family: var(--font-family-sans);
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+#send-to .dropdown-text {
+  text-align: right;
+}
+
+#send-to .dropdown-text .type-caption {
+  display: none;
+}
+
+#send-to .dropdown-text .type-label {
+  font-size: var(--font-size-caption);
+}
+
+#send-to .menu {
+  right: 0;
+  left: auto;
+}
+
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--text-secondary);
+}
+
+.toggle[aria-checked="true"] {
+  background: var(--action-bg);
+}
+
+.toggle[aria-checked="true"]::after {
+  left: 19px;
+  background: var(--action-text);
 }
 
 .switches {

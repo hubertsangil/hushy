@@ -1,39 +1,88 @@
-//! The switches the running audio reads without blocking.
+//! The settings the running audio reads without blocking, and how it eases from
+//! one value to the next so that no change clicks.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use crate::eq::{BANDS, BandControls};
 
 #[derive(Default)]
 pub(crate) struct Controls {
     pub noise: AtomicBool,
     pub mute: AtomicBool,
     pub bypass: AtomicBool,
+    pub eq_on: AtomicBool,
+    pub eq: [BandControls; BANDS],
+    /// The voice pad: -100 (warm) to 100 (bright), and 0 to 100 of room.
+    pub tone: Value,
+    pub room: Value,
+    /// Held while the user listens without the voice settings.
+    pub compare: AtomicBool,
+    /// How much louder to make the microphone, as a factor; 1 while gain is off.
+    pub gain: Value,
+    /// The share of the cleaned signal in what noise cancellation puts out, 0 to 1.
+    pub strength: Value,
 }
 
-/// How long muting and unmuting take, long enough not to click.
-const FADE_SECONDS: f32 = 0.005;
+impl Controls {
+    /// Whether tone, room and bands are all to be left out.
+    pub fn voice_off(&self) -> bool {
+        !self.eq_on.load(Ordering::Relaxed)
+            || self.bypass.load(Ordering::Relaxed)
+            || self.compare.load(Ordering::Relaxed)
+    }
+}
 
-/// The volume that follows the mute switch.
-pub(crate) struct Fader {
-    gain: f32,
+/// A number shared with the audio callbacks.
+#[derive(Default)]
+pub(crate) struct Value(AtomicU32);
+
+impl Value {
+    pub fn set(&self, value: f32) {
+        self.0.store(value.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+}
+
+/// A value that moves to its target in a straight line, over a fixed time.
+pub(crate) struct Ramp {
+    value: f32,
+    target: f32,
     step: f32,
+    /// Samples the move takes.
+    length: f32,
 }
 
-impl Fader {
-    /// Audio that starts muted is silent from its first sample.
-    pub fn new(rate: u32, muted: bool) -> Self {
+impl Ramp {
+    /// Starts at `value`, so that audio begins with the settings already in place.
+    pub fn new(value: f32, rate: u32, seconds: f32) -> Self {
         Self {
-            gain: if muted { 0.0 } else { 1.0 },
-            step: 1.0 / (rate as f32 * FADE_SECONDS),
+            value,
+            target: value,
+            step: 0.0,
+            length: rate as f32 * seconds,
         }
     }
 
-    /// The volume for the next sample.
-    pub fn next(&mut self, muted: bool) -> f32 {
-        self.gain = if muted {
-            (self.gain - self.step).max(0.0)
-        } else {
-            (self.gain + self.step).min(1.0)
-        };
-        self.gain
+    /// The value for the next sample.
+    pub fn next(&mut self, target: f32) -> f32 {
+        if target != self.target {
+            self.target = target;
+            self.step = (target - self.value) / self.length;
+        }
+        if self.value != target {
+            self.value += self.step;
+            let passed = if self.step > 0.0 {
+                self.value >= target
+            } else {
+                self.value <= target
+            };
+            if passed {
+                self.value = target;
+            }
+        }
+        self.value
     }
 }

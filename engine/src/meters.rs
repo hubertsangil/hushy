@@ -3,6 +3,8 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use crate::controls::Value;
+
 /// What silence reads as, in dBFS.
 const FLOOR_DB: f32 = -120.0;
 /// The loudest sample, as a fraction of full scale, that is not yet clipping.
@@ -23,6 +25,13 @@ pub struct Meters {
     pub input: Meter,
     /// What is sent to the output.
     pub output: Meter,
+    /// The microphone after input gain.
+    pub gained: Meter,
+    /// The most noise cancellation took off the level of any 10 ms, in dB.
+    pub removed_db: f32,
+    /// The delay between the microphone and what is sent to the output, from the
+    /// buffers in use. It leaves out what the devices add inside themselves.
+    pub latency_ms: f32,
 }
 
 /// The highest sample magnitude since the last [`Peak::take`].
@@ -30,14 +39,23 @@ pub struct Meters {
 pub(crate) struct Peak(AtomicU32);
 
 impl Peak {
+    // Non-negative floats sort the same way as their bits.
     pub fn add(&self, samples: &[f32]) {
         let peak = samples.iter().fold(0.0, |peak: f32, s| peak.max(s.abs()));
-        // Non-negative floats sort the same way as their bits.
-        self.0.fetch_max(peak.to_bits(), Ordering::Relaxed);
+        self.raise(peak);
+    }
+
+    /// Keeps `value` if it is the highest so far. It must not be negative.
+    pub fn raise(&self, value: f32) {
+        self.0.fetch_max(value.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn take_value(&self) -> f32 {
+        f32::from_bits(self.0.swap(0, Ordering::Relaxed))
     }
 
     pub fn take(&self) -> Meter {
-        let peak = f32::from_bits(self.0.swap(0, Ordering::Relaxed));
+        let peak = self.take_value();
         Meter {
             db: (20.0 * peak.log10()).max(FLOOR_DB),
             clipped: peak >= CLIP,
@@ -49,6 +67,10 @@ impl Peak {
 pub(crate) struct Levels {
     pub input: Peak,
     pub output: Peak,
+    pub gained: Peak,
+    pub removed_db: Peak,
+    /// The latest reading, not a peak.
+    pub latency_ms: Value,
 }
 
 impl Levels {
@@ -56,6 +78,9 @@ impl Levels {
         Meters {
             input: self.input.take(),
             output: self.output.take(),
+            gained: self.gained.take(),
+            removed_db: self.removed_db.take_value(),
+            latency_ms: self.latency_ms.get(),
         }
     }
 }

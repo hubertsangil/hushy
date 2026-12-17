@@ -16,6 +16,10 @@
           <span class="type-label">Hushy</span>
           <span id="view-name" class="type-label view-name" hidden>Setup</span>
         </div>
+        <div id="views" class="segmented" role="group" aria-label="View">
+          <button type="button" id="show-simple" class="type-label" aria-pressed="true">Simple</button>
+          <button type="button" id="show-advanced" class="type-label" aria-pressed="false">Advanced</button>
+        </div>
         <div class="window-buttons">
           <button type="button" id="done" class="button title-button type-label" hidden>Done</button>
           <button type="button" id="minimize" class="icon-button" aria-label="Minimize">
@@ -27,8 +31,9 @@
         </div>
       </header>
       <main id="simple">
-        <div id="input-meter" class="meter"></div>
-        <div id="output-meter" class="meter"></div>
+        <div id="input-meter"></div>
+        <div id="gain"></div>
+        <div id="output-meter"></div>
         <section class="hero">
           <button type="button" id="mesh" class="mesh" aria-label="Noise cancellation" aria-pressed="false">
             <svg viewBox="0 0 256 256" aria-hidden="true">
@@ -72,6 +77,41 @@
               <span>Bypass</span>
             </button>
           </div>
+        </div>
+      </main>
+      <main id="advanced" hidden>
+        <div class="top-bar">
+          <button type="button" id="noise-button" class="button type-label" aria-pressed="false">
+            <svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <circle cx="44" cy="128" r="30" /><circle cx="86" cy="200.75" r="30" /><circle cx="86" cy="55.25" r="30" />
+              <circle cx="128" cy="128" r="36" /><circle cx="170" cy="200.75" r="30" /><circle cx="170" cy="55.25" r="30" />
+              <circle cx="212" cy="128" r="30" />
+            </svg>
+            <span></span>
+          </button>
+        </div>
+        <div class="eq-area">
+          <section id="eq" class="eq" aria-label="Equalizer"></section>
+          <p id="notice" class="type-body" aria-live="polite"></p>
+        </div>
+        <div class="strips">
+          <section class="strip" aria-label="Input gain">
+            <header><h2 class="type-label">Input gain</h2><button type="button" id="gain-on" class="toggle" role="switch" aria-label="Input gain"></button></header>
+            <div class="strip-columns"><div id="strip-gain"></div><div id="gained-meter"></div></div>
+            <p class="field type-caption"><span>Range</span><span>±24 dB</span></p>
+          </section>
+          <section class="strip" aria-label="Noise">
+            <header><h2 class="type-label">Noise</h2><button type="button" id="noise-on" class="toggle" role="switch" aria-label="Noise cancellation"></button></header>
+            <div class="strip-columns"><div id="strength"></div><div id="removed-meter"></div></div>
+            <p class="field type-caption"><span>Method</span><span>RNNoise</span></p>
+          </section>
+          <section class="strip" aria-label="Output">
+            <header><h2 class="type-label">Output</h2></header>
+            <div class="strip-columns"><div id="level-meter"></div></div>
+            <p class="field type-caption"><span>Peak</span><span id="peak"></span></p>
+            <p class="field type-caption"><span>Latency</span><span id="latency"></span></p>
+            <div id="send-to"></div>
+          </section>
         </div>
       </main>
       <main id="setup" class="sub-view" hidden>
