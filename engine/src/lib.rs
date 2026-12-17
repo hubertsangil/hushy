@@ -2,6 +2,8 @@
 
 mod default_mic;
 mod devices;
+mod drift;
+mod guard;
 mod meters;
 mod noise;
 mod pipe;
@@ -30,6 +32,9 @@ pub enum Command {
     SetNoise(bool),
     /// Looks for devices again.
     Refresh,
+    /// Sent about once a second: stops audio whose device has gone, and starts
+    /// it again when it can.
+    Watch,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
@@ -41,7 +46,7 @@ pub enum Status {
     Failed,
 }
 
-#[derive(Clone, Debug, Default, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct State {
     pub inputs: Vec<Device>,
     pub outputs: Vec<Device>,
@@ -66,6 +71,10 @@ pub struct Engine {
     noise: Arc<AtomicBool>,
     /// Written by the running audio.
     levels: Arc<Levels>,
+    /// Set if processing the running audio panicked.
+    panicked: Arc<AtomicBool>,
+    /// An error stopped the audio and no restart has succeeded yet.
+    crashed: bool,
     /// The default microphones Hushy replaced, until they are put back.
     previous_mics: Option<DefaultMics>,
 }
@@ -87,6 +96,8 @@ impl Engine {
             settings_dir,
             noise: Arc::default(),
             levels: Arc::default(),
+            panicked: Arc::default(),
+            crashed: false,
             previous_mics: None,
         };
         let saved = Settings::load(&engine.settings_dir);
@@ -111,6 +122,10 @@ impl Engine {
             // A cable installed since the last look has just become the output.
             Command::Refresh if !had_output && self.state.output.is_some() => {}
             Command::Refresh => return,
+            Command::Watch => {
+                self.watch(had_output);
+                return;
+            }
         }
         self.restart();
         self.save();
@@ -227,6 +242,40 @@ impl Engine {
         }
     }
 
+    fn watch(&mut self, had_output: bool) {
+        let gone = self.missing_device().is_some();
+        let broke =
+            self.panicked.load(Ordering::Relaxed) || self.streams.iter().any(|s| s.failed());
+        self.crashed |= broke && !gone;
+        let resume = match self.state.status {
+            Status::Running => gone || broke,
+            Status::Failed => !gone,
+            // Only a cable that has just appeared starts audio that never ran.
+            Status::Idle => !had_output && self.state.output.is_some(),
+        };
+        if resume {
+            self.restart();
+        }
+        if self.crashed && self.state.status == Status::Running {
+            self.crashed = false;
+            let warning = "Audio stopped after an error and was restarted";
+            self.state.warning.get_or_insert_with(|| warning.into());
+        }
+    }
+
+    /// The first chosen device that is not connected.
+    fn missing_device(&self) -> Option<&Device> {
+        let chosen = [
+            (&self.state.input, &self.state.inputs),
+            (&self.state.output, &self.state.outputs),
+        ];
+        chosen.into_iter().find_map(|(chosen, present)| {
+            chosen
+                .as_ref()
+                .filter(|c| !present.iter().any(|d| d.id == c.id))
+        })
+    }
+
     fn restart(&mut self) {
         self.open_streams();
         self.follow_default_mic();
@@ -241,20 +290,20 @@ impl Engine {
         let (Some(input), Some(output)) = (&self.state.input, &self.state.output) else {
             return;
         };
-        let missing = [(input, &self.state.inputs), (output, &self.state.outputs)]
-            .into_iter()
-            .find(|(chosen, present)| !present.iter().any(|d| d.id == chosen.id));
-        if let Some((device, _)) = missing {
+        if let Some(device) = self.missing_device() {
             self.state.warning = Some(format!("{} is not connected", device.name));
             self.state.status = Status::Failed;
             return;
         }
+        // A fresh flag, which the old streams cannot set.
+        self.panicked = Arc::default();
         match open(
             self.devices.as_ref(),
             &input.id,
             &output.id,
             self.noise.clone(),
             self.levels.clone(),
+            self.panicked.clone(),
         ) {
             Ok(streams) => {
                 self.streams = streams;
@@ -292,9 +341,11 @@ fn open(
     output: &str,
     noise: Arc<AtomicBool>,
     levels: Arc<Levels>,
+    panicked: Arc<AtomicBool>,
 ) -> Result<Vec<Box<dyn Stream>>, String> {
     let rate = devices.input_rate(input)?;
     let (on_audio, fill) = pipe::pipe(rate, noise, levels);
+    let (on_audio, fill) = guard::guard(on_audio, fill, panicked);
     Ok(vec![
         devices.capture(input, on_audio)?,
         devices.playback(output, rate, fill)?,

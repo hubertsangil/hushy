@@ -1,9 +1,11 @@
 //! The computer's real sound devices, through `cpal`.
 
 use std::str::FromStr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
 
 use crate::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 
@@ -11,9 +13,28 @@ pub struct SystemDevices;
 
 struct Playing {
     _stream: cpal::Stream,
+    failed: Arc<AtomicBool>,
 }
 
-impl Stream for Playing {}
+impl Stream for Playing {
+    fn failed(&self) -> bool {
+        self.failed.load(Ordering::Relaxed)
+    }
+}
+
+/// Notes the errors that end a stream.
+fn on_error(name: &'static str, failed: Arc<AtomicBool>) -> impl FnMut(cpal::Error) + Send {
+    move |error| {
+        eprintln!("{name} stream: {error}");
+        // The others are glitches the stream carries on through.
+        if !matches!(
+            error.kind(),
+            ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged
+        ) {
+            failed.store(true, Ordering::Relaxed);
+        }
+    }
+}
 
 fn list(devices: Result<impl Iterator<Item = cpal::Device>, cpal::Error>) -> Vec<Device> {
     devices
@@ -80,14 +101,19 @@ impl Devices for SystemDevices {
         let device = find(id)?;
         let config = device.default_input_config().map_err(text)?;
         let format = config.sample_format();
+        let failed = Arc::<AtomicBool>::default();
+        let error = on_error("microphone", failed.clone());
         let stream = match format {
-            SampleFormat::F32 => input::<f32>(&device, config.config(), on_audio),
-            SampleFormat::I16 => input::<i16>(&device, config.config(), on_audio),
-            SampleFormat::I32 => input::<i32>(&device, config.config(), on_audio),
+            SampleFormat::F32 => input::<f32>(&device, config.config(), on_audio, error),
+            SampleFormat::I16 => input::<i16>(&device, config.config(), on_audio, error),
+            SampleFormat::I32 => input::<i32>(&device, config.config(), on_audio, error),
             other => return Err(format!("Unsupported microphone format {other}")),
         }?;
         stream.play().map_err(text)?;
-        Ok(Box::new(Playing { _stream: stream }))
+        Ok(Box::new(Playing {
+            _stream: stream,
+            failed,
+        }))
     }
 
     fn playback(&self, id: &str, rate: u32, fill: PlaybackFn) -> Result<Box<dyn Stream>, String> {
@@ -96,14 +122,19 @@ impl Devices for SystemDevices {
         let format = supported.sample_format();
         let mut config = supported.config();
         config.sample_rate = rate;
+        let failed = Arc::<AtomicBool>::default();
+        let error = on_error("output", failed.clone());
         let stream = match format {
-            SampleFormat::F32 => output::<f32>(&device, config, fill),
-            SampleFormat::I16 => output::<i16>(&device, config, fill),
-            SampleFormat::I32 => output::<i32>(&device, config, fill),
+            SampleFormat::F32 => output::<f32>(&device, config, fill, error),
+            SampleFormat::I16 => output::<i16>(&device, config, fill, error),
+            SampleFormat::I32 => output::<i32>(&device, config, fill, error),
             other => return Err(format!("Unsupported output format {other}")),
         }?;
         stream.play().map_err(text)?;
-        Ok(Box::new(Playing { _stream: stream }))
+        Ok(Box::new(Playing {
+            _stream: stream,
+            failed,
+        }))
     }
 }
 
@@ -111,6 +142,7 @@ fn input<T>(
     device: &cpal::Device,
     config: StreamConfig,
     mut on_audio: CaptureFn,
+    on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample,
@@ -126,7 +158,7 @@ where
                 samples.extend(data.iter().map(|&s| f32::from_sample(s)));
                 on_audio(&samples, channels);
             },
-            |error| eprintln!("microphone stream: {error}"),
+            on_error,
             None,
         )
         .map_err(text)
@@ -136,6 +168,7 @@ fn output<T>(
     device: &cpal::Device,
     config: StreamConfig,
     mut fill: PlaybackFn,
+    on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample + FromSample<f32>,
@@ -152,7 +185,7 @@ where
                     *out = T::from_sample(s);
                 }
             },
-            |error| eprintln!("output stream: {error}"),
+            on_error,
             None,
         )
         .map_err(text)
