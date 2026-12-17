@@ -2,6 +2,7 @@
 
 mod default_mic;
 mod devices;
+mod meters;
 mod noise;
 mod pipe;
 mod settings;
@@ -10,12 +11,14 @@ mod system;
 mod windows_mics;
 
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
+pub use meters::{Meter, Meters};
 pub use system::SystemDevices;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use meters::Levels;
 use settings::Settings;
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -61,6 +64,8 @@ pub struct Engine {
     settings_dir: PathBuf,
     /// Read by the running audio, so the switch needs no restart.
     noise: Arc<AtomicBool>,
+    /// Written by the running audio.
+    levels: Arc<Levels>,
     /// The default microphones Hushy replaced, until they are put back.
     previous_mics: Option<DefaultMics>,
 }
@@ -81,6 +86,7 @@ impl Engine {
             streams: Vec::new(),
             settings_dir,
             noise: Arc::default(),
+            levels: Arc::default(),
             previous_mics: None,
         };
         let saved = Settings::load(&engine.settings_dir);
@@ -112,6 +118,11 @@ impl Engine {
 
     pub fn state(&self) -> State {
         self.state.clone()
+    }
+
+    /// The peak levels since the last call.
+    pub fn meters(&self) -> Meters {
+        self.levels.take()
     }
 
     /// Stops the audio and gives apps their previous default microphone back.
@@ -223,6 +234,8 @@ impl Engine {
 
     fn open_streams(&mut self) {
         self.streams.clear();
+        // The old devices' levels must not show as the new ones'.
+        self.levels.take();
         self.state.status = Status::Idle;
         self.state.warning = None;
         let (Some(input), Some(output)) = (&self.state.input, &self.state.output) else {
@@ -241,6 +254,7 @@ impl Engine {
             &input.id,
             &output.id,
             self.noise.clone(),
+            self.levels.clone(),
         ) {
             Ok(streams) => {
                 self.streams = streams;
@@ -277,9 +291,10 @@ fn open(
     input: &str,
     output: &str,
     noise: Arc<AtomicBool>,
+    levels: Arc<Levels>,
 ) -> Result<Vec<Box<dyn Stream>>, String> {
     let rate = devices.input_rate(input)?;
-    let (on_audio, fill) = pipe::pipe(rate, noise);
+    let (on_audio, fill) = pipe::pipe(rate, noise, levels);
     Ok(vec![
         devices.capture(input, on_audio)?,
         devices.playback(output, rate, fill)?,
