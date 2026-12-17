@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "@fontsource-variable/geist";
 import "./tokens.css";
@@ -55,10 +56,10 @@ function describe(state: State): { text: [string, string]; lit: boolean } {
 
   if (status === "failed") {
     if (missing(input, inputs)) {
-      return dim(["Microphone disconnected", `! Reconnect ${input!.name} and choose it again, or choose another one below`]);
+      return dim(["Microphone disconnected", `! Reconnect ${input!.name}, or choose another one below`]);
     }
     if (missing(output, outputs)) {
-      return dim(["Output disconnected", `! Reconnect ${output!.name} and choose it again, or choose another one below`]);
+      return dim(["Output disconnected", `! Reconnect ${output!.name}, or choose another one below`]);
     }
     return dim(["Audio could not start", `! ${warning}. Choose another device below`]);
   }
@@ -152,4 +153,6 @@ $("#minimize").addEventListener("click", () => void appWindow.minimize());
 $("#close").addEventListener("click", () => void appWindow.close());
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
+// What the engine changed on its own: a device gone or back, a restart.
+void listen<State>("state", (event) => render(event.payload));
 void invoke<State>("state").then(render);

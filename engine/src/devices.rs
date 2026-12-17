@@ -20,7 +20,10 @@ pub struct DefaultMics {
 }
 
 /// An open stream. Dropping it stops the audio.
-pub trait Stream: Send {}
+pub trait Stream: Send {
+    /// Whether the stream has stopped working and must be opened again.
+    fn failed(&self) -> bool;
+}
 
 pub trait Devices: Send {
     fn default_mics(&self) -> DefaultMics;
