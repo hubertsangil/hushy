@@ -90,6 +90,9 @@ Choices so far:
 - Rename turns the row's name into a field: Enter or leaving it applies, Esc cancels. Export saves the preset in use; a failed import or export shows a `!` line under the Presets panel.
 - Settings holds only General (Output device) and Presets until the hotkeys and start-with-computer exist. The output moved there from the Simple bottom bar, which now holds Microphone and Preset; Advanced keeps Send to. "Ctrl+Alt+P for next" is left out until the hotkey exists.
 - A dialog's backdrop is `--bg-canvas` at 70% opacity, rounded like the window.
+- Test (`test-clip.png`) opens from the headphones button in the title bar, left of Settings. The 64 circle is the one primary action and changes with the clip: Record (dot) with no clip, Stop recording (square) while recording, Play clip (triangle), Stop (square) while playing. Record again and Delete clip show only once there is a clip; Delete clip also throws away a recording in progress. Raw/Processed is 248 × 40, starts on Processed each run, and switches a playing clip at the same place with a 5 ms fade.
+- The waveform has 100 bars, height by loudness from -60 dB (a 4 px dot) to 0 dB. While recording it spans the 30 s limit and fills from the left, with the playhead at the end of what is recorded; while playing, the part still to play is dim; at rest the whole clip is bright and there is no playhead. Left time is where it is, right time the length (0:30 while recording or empty).
+- The sentence under "Hear yourself" turns into "Recording. It stops by itself after 30 seconds.", or a `!` line when the clip cannot record or play, or while Bypass is on ("! Bypass is on, so a new recording sounds raw in both."). The caption at the bottom says the clip plays on the speakers or headphones and stays in memory. Done ends a recording or playback; the clip stays until Hushy quits.
 
 ## Check
 

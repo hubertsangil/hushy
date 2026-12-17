@@ -82,6 +82,11 @@ impl Devices for SystemDevices {
         Ok(())
     }
 
+    fn default_output(&self) -> Option<String> {
+        let device = cpal::default_host().default_output_device()?;
+        Some(device.id().ok()?.to_string())
+    }
+
     fn inputs(&self) -> Vec<Device> {
         list(cpal::default_host().input_devices())
     }

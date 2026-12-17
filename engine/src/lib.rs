@@ -1,5 +1,6 @@
 //! The Hushy audio engine, driven through [`Engine::send`] and [`Engine::state`].
 
+mod clip;
 mod compressor;
 mod controls;
 mod default_mic;
@@ -121,6 +122,18 @@ pub enum Command {
     },
     /// Adds the preset in a file written by `ExportPreset`, leaving the one in use.
     ImportPreset(PathBuf),
+    /// Records a new test clip, in place of the one there is. It stops by
+    /// itself after 30 seconds.
+    RecordClip,
+    /// Ends the recording or the playback.
+    StopClip,
+    /// Plays the clip from its start on the speakers or headphones.
+    PlayClip,
+    /// Whether the clip plays as apps hear it or as the microphone sent it;
+    /// switches a playing clip at the same place.
+    SetClipProcessed(bool),
+    /// Wipes the clip from memory.
+    DeleteClip,
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -187,6 +200,35 @@ pub struct State {
     pub preset: Option<String>,
     /// Why the last import or export failed, until the next preset command.
     pub preset_problem: Option<String>,
+    /// The test clip, while there is one or one is being recorded.
+    pub clip: Option<ClipState>,
+    /// Whether the clip plays as apps hear it, rather than as the microphone sent it.
+    pub clip_processed: bool,
+    /// Why the clip could not be recorded or played, until the next clip command.
+    pub clip_problem: Option<String>,
+}
+
+/// The test clip, kept in memory only.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct ClipState {
+    pub recording: bool,
+    pub playing: bool,
+    /// How long it is so far.
+    pub seconds: f32,
+    /// The longest it can be.
+    pub limit_seconds: f32,
+    /// How far playback has come.
+    pub position: f32,
+    /// The waveform of what plays: the loudest sample of each equal part, as a
+    /// fraction of full scale. While recording, the parts span the longest clip.
+    pub peaks: Vec<f32>,
+}
+
+/// A clip playing on the speakers or headphones.
+struct Player {
+    stream: Box<dyn Stream>,
+    device: Device,
+    playing: Arc<clip::Playing>,
 }
 
 pub struct Engine {
@@ -212,6 +254,11 @@ pub struct Engine {
     presets: Presets,
     /// Why the presets file is not written: it could not be read at start.
     presets_locked: Option<String>,
+    /// Hands recordings to the running audio.
+    recorder: Option<clip::Handle>,
+    clip: Option<Arc<clip::Take>>,
+    clip_processed: bool,
+    player: Option<Player>,
 }
 
 impl Engine {
@@ -238,6 +285,10 @@ impl Engine {
             tuning_unsaved: false,
             presets: Presets::default(),
             presets_locked: None,
+            recorder: None,
+            clip: None,
+            clip_processed: true,
+            player: None,
         };
         let dir = engine.settings_dir.clone();
         let saved = Settings::load(&dir);
@@ -417,6 +468,29 @@ impl Engine {
                 let had_output = self.state.output.is_some();
                 self.list_devices();
                 self.watch(had_output);
+                self.watch_clip();
+            }
+            Command::RecordClip => {
+                self.state.clip_problem = None;
+                self.record_clip();
+            }
+            Command::StopClip => {
+                self.state.clip_problem = None;
+                self.stop_clip();
+            }
+            Command::PlayClip => {
+                self.state.clip_problem = None;
+                self.play_clip();
+            }
+            Command::SetClipProcessed(on) => {
+                self.clip_processed = on;
+                if let Some(player) = &self.player {
+                    player.playing.processed.store(on, Ordering::Relaxed);
+                }
+            }
+            Command::DeleteClip => {
+                self.state.clip_problem = None;
+                self.delete_clip();
             }
             // The rest only tune the running audio. Listing devices for them
             // would be too slow for a fader being dragged.
@@ -580,6 +654,8 @@ impl Engine {
         state.tone_eq = tones;
         state.rate = self.rate;
         state.eq_curve = eq::curve(&[&state.eq[..], &tones[..]].concat(), self.rate);
+        state.clip = self.clip_state();
+        state.clip_processed = self.clip_processed;
         state
     }
 
@@ -590,7 +666,9 @@ impl Engine {
 
     /// Stops the audio and gives apps their previous default microphone back.
     pub fn quit(&mut self) {
+        self.delete_clip();
         self.streams.clear();
+        self.recorder = None;
         self.levels.latency_ms.set(0.0);
         self.state.status = Status::Idle;
         self.restore_default_mic();
@@ -794,6 +872,9 @@ impl Engine {
     }
 
     fn open_streams(&mut self) {
+        // A recording ends with the audio it came from, keeping what it has.
+        self.end_recording();
+        self.recorder = None;
         self.streams.clear();
         // The old devices' levels must not show as the new ones'.
         self.levels.take();
@@ -810,6 +891,7 @@ impl Engine {
         }
         // A fresh flag, which the old streams cannot set.
         self.panicked = Arc::default();
+        let (recorder, recording) = clip::recorder();
         match open(
             self.devices.as_ref(),
             &input.id,
@@ -817,10 +899,12 @@ impl Engine {
             self.controls.clone(),
             self.levels.clone(),
             self.panicked.clone(),
+            recording,
         ) {
             Ok((rate, streams)) => {
                 self.rate = rate;
                 self.streams = streams;
+                self.recorder = Some(recorder);
                 self.state.status = Status::Running;
             }
             Err(reason) => {
@@ -828,6 +912,131 @@ impl Engine {
                 self.state.warning = Some(reason);
             }
         }
+    }
+}
+
+/// The test clip. It plays on the speakers or headphones, never on the cable,
+/// and leaves the running audio alone.
+impl Engine {
+    fn record_clip(&mut self) {
+        self.delete_clip();
+        let (Some(recorder), Status::Running) = (&mut self.recorder, self.state.status) else {
+            self.state.clip_problem = Some(match self.state.input {
+                None => "Choose a microphone to record".into(),
+                Some(_) => "The microphone is not running".into(),
+            });
+            return;
+        };
+        let take = Arc::new(clip::Take::new(self.rate));
+        match recorder.send(take.clone()) {
+            Ok(()) => self.clip = Some(take),
+            Err(()) => self.state.clip_problem = Some("The microphone is not responding".into()),
+        }
+    }
+
+    fn stop_clip(&mut self) {
+        self.player = None;
+        self.end_recording();
+    }
+
+    /// Keeps what was recorded; a clip with nothing in it is no clip.
+    fn end_recording(&mut self) {
+        if let Some(take) = &self.clip {
+            take.stop();
+            if take.frames() == 0 {
+                self.delete_clip();
+            }
+        }
+    }
+
+    fn play_clip(&mut self) {
+        self.stop_clip();
+        let Some(take) = self.clip.clone() else {
+            return;
+        };
+        let Some(device) = self.speakers() else {
+            self.state.clip_problem = Some("No speakers or headphones found".into());
+            return;
+        };
+        let playing = Arc::new(clip::Playing::new(self.clip_processed, take.frames()));
+        let fill = clip::player(take.clone(), playing.clone());
+        match self.devices.playback(&device.id, take.rate, fill) {
+            Ok(stream) => {
+                self.player = Some(Player {
+                    stream,
+                    device,
+                    playing,
+                })
+            }
+            Err(reason) => {
+                self.state.clip_problem = Some(format!("Could not play the clip: {reason}"))
+            }
+        }
+    }
+
+    /// The system's default output, unless that is the cable; then the first
+    /// other output.
+    fn speakers(&self) -> Option<Device> {
+        let outputs = &self.state.outputs;
+        let default = self.devices.default_output();
+        let default = default.and_then(|id| find(outputs, &id));
+        default
+            .filter(|d| !is_cable(d))
+            .or_else(|| outputs.iter().find(|d| !is_cable(d)).cloned())
+    }
+
+    /// Wipes the sound at once. The memory goes back as soon as the running
+    /// audio lets go of it, at most one block later.
+    fn delete_clip(&mut self) {
+        self.player = None;
+        if let Some(take) = self.clip.take() {
+            take.clear();
+        }
+        if let Some(recorder) = &mut self.recorder {
+            recorder.collect();
+        }
+    }
+
+    /// Lets go of the speakers when the clip has ended or they are gone.
+    fn watch_clip(&mut self) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.collect();
+        }
+        let Some(player) = &self.player else {
+            return;
+        };
+        let gone = !self.state.outputs.iter().any(|d| d.id == player.device.id);
+        if gone {
+            self.state.clip_problem = Some(format!("{} is not connected", player.device.name));
+        } else if player.stream.failed() {
+            self.state.clip_problem = Some(format!("{} stopped playing", player.device.name));
+        } else if self.clip_playing() {
+            return;
+        }
+        self.player = None;
+    }
+
+    fn clip_playing(&self) -> bool {
+        self.player
+            .as_ref()
+            .is_some_and(|player| !player.playing.done())
+    }
+
+    fn clip_state(&self) -> Option<ClipState> {
+        let take = self.clip.as_ref()?;
+        let rate = take.rate as f32;
+        let position = self
+            .player
+            .as_ref()
+            .map_or(0, |player| player.playing.position());
+        Some(ClipState {
+            recording: take.recording(),
+            playing: self.clip_playing(),
+            seconds: take.frames() as f32 / rate,
+            limit_seconds: clip::MAX_SECONDS as f32,
+            position: position as f32 / rate,
+            peaks: take.peaks(self.clip_processed),
+        })
     }
 }
 
@@ -864,9 +1073,10 @@ fn open(
     controls: Arc<Controls>,
     levels: Arc<Levels>,
     panicked: Arc<AtomicBool>,
+    recorder: clip::Recorder,
 ) -> Result<(u32, Vec<Box<dyn Stream>>), String> {
     let rate = devices.input_rate(input)?;
-    let (on_audio, fill) = pipe::pipe(rate, controls, levels);
+    let (on_audio, fill) = pipe::pipe(rate, controls, levels, recorder);
     let (on_audio, fill) = guard::guard(on_audio, fill, panicked);
     let streams = vec![
         devices.capture(input, on_audio)?,

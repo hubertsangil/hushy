@@ -23,6 +23,7 @@ struct Hardware {
     failed: HashMap<String, Arc<AtomicBool>>,
     defaults: DefaultMics,
     refuses_defaults: bool,
+    default_output: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -69,6 +70,11 @@ impl FakeDevices {
         self.0.lock().unwrap().refuses_defaults = true;
     }
 
+    /// Makes an output the one the system plays sound on.
+    pub fn set_default_output(&self, id: &str) {
+        self.0.lock().unwrap().default_output = Some(id.into());
+    }
+
     pub fn set_rate(&self, id: &str, rate: u32) {
         self.0.lock().unwrap().rates.insert(id.into(), rate);
     }
@@ -106,10 +112,16 @@ impl FakeDevices {
     /// Takes the next frames an output plays. Silence if nothing is playing.
     pub fn hear(&self, id: &str, frames: usize, channels: usize) -> Vec<f32> {
         let mut buffer = vec![0.0; frames * channels];
-        if let Some((_, fill)) = self.0.lock().unwrap().playbacks.get_mut(id) {
-            fill(&mut buffer, channels);
-        }
+        self.hear_into(id, &mut buffer, channels);
         buffer
+    }
+
+    /// Fills `buffer` with what an output plays, allocating nothing itself.
+    /// Left as it is if nothing is playing.
+    pub fn hear_into(&self, id: &str, buffer: &mut [f32], channels: usize) {
+        if let Some((_, fill)) = self.0.lock().unwrap().playbacks.get_mut(id) {
+            fill(buffer, channels);
+        }
     }
 }
 
@@ -173,6 +185,10 @@ impl Devices for FakeDevices {
             hw.defaults.communications = Some(id.clone());
         }
         Ok(())
+    }
+
+    fn default_output(&self) -> Option<String> {
+        self.0.lock().unwrap().default_output.clone()
     }
 
     fn inputs(&self) -> Vec<Device> {

@@ -13,7 +13,7 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Text action | caption | `--text-secondary`, no fill | | Duplicate, Rename |
 | Toggle | 36 × 20, full; knob 14, inset 3 | track `--bg-raised`, knob `--text-secondary` left | track `--action-bg`, knob `--action-text` right | `role="switch"` |
 | Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced 200 wide; Raw/Processed; Pad/Fine tune (h 28, inset 2, track `--bg-canvas`); EQ filter type (h 28, inset 2, track `--bg-canvas`) |
-| Play button | circle 64 | | `--action-bg` | Test clip |
+| Play button | circle 64, icon 20 | | `--action-bg` | Test clip: Record (dot), Stop (square), Play clip (triangle); the label names the action |
 
 ## Fields and menus
 
