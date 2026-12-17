@@ -9,7 +9,7 @@ const FLOOR: f32 = -120.0;
 /// An engine passing the USB microphone to the cable, with noise cancellation off
 /// so that levels stay as they were fed in.
 fn engine(fake: &FakeDevices) -> (Engine, tempfile::TempDir) {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "cable");
     engine.send(Command::SetNoise(false));

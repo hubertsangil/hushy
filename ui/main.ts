@@ -9,6 +9,7 @@ import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
 import { field } from "./field";
 import { meter, type Reading } from "./meter";
+import { presetRows, type PresetCommand } from "./presets";
 
 /** Mirrors the engine's `State`. */
 interface State {
@@ -40,6 +41,9 @@ interface State {
   bypass: boolean;
   cable: Option | null;
   default_mic: boolean;
+  presets: Option[];
+  preset: string | null;
+  preset_problem: string | null;
 }
 
 type Command =
@@ -62,6 +66,7 @@ type Command =
       value: number;
     }
   | EqCommand
+  | PresetCommand
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -73,6 +78,7 @@ const setupCable = $<HTMLButtonElement>("#setup-cable");
 const otherApps = $("#other-apps");
 const mute = $<HTMLButtonElement>("#mute");
 const bypass = $<HTMLButtonElement>("#bypass");
+const presetProblem = $("#preset-problem");
 let current: State | null = null;
 /** Why the voice is too loud, while it is. */
 let tooLoud: string | null = null;
@@ -83,13 +89,15 @@ let sending: Promise<void> | null = null;
 
 /** One at a time, so that a dragged fader never builds up a backlog. */
 function send(command: Command) {
-  // Each band of the equalizer is a kind of its own.
+  // Each band of the equalizer is a kind of its own, and so is each preset.
   const kind =
     command.type === "set_band"
       ? `band ${command.value.index}`
       : command.type === "reset_band"
         ? `band ${command.value}`
-        : command.type;
+        : command.type.endsWith("_preset")
+          ? JSON.stringify(command)
+          : command.type;
   queued.set(kind, command);
   return (sending ??= (async () => {
     for (const [waiting, next] of queued) {
@@ -103,8 +111,14 @@ const refresh = () => send({ type: "refresh" });
 const showInput = dropdown($("#input"), "Microphone", refresh, (id) =>
   void send({ type: "select_input", value: id }),
 );
-const showOutput = dropdown($("#output"), "Output", refresh, (id) =>
+const showOutput = dropdown($("#output"), "Output device", refresh, (id) =>
   void send({ type: "select_output", value: id }),
+);
+const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
+  void send({ type: "select_preset", value: id }),
+);
+const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
+  void send(command),
 );
 
 /** The status headline and sentence, and whether the mesh shows noise cancelling at work. */
@@ -119,15 +133,15 @@ function describe(state: State): { text: [string, string]; lit: boolean } {
       return dim(["Microphone disconnected", `! Reconnect ${input!.name}, or choose another one below`]);
     }
     if (missing(output, outputs)) {
-      return dim(["Output disconnected", `! Reconnect ${output!.name}, or choose another one below`]);
+      return dim(["Output disconnected", `! Reconnect ${output!.name}, or choose another one in Settings`]);
     }
     return dim(["Audio could not start", `! ${warning}. Choose another device below`]);
   }
   if (!cable) return dim(["Virtual cable not found", "Apps cannot hear Hushy until you add it"]);
   if (status === "idle") {
-    if (input) return dim(["Choose an output", "Pick where the sound goes to start audio"]);
+    if (input) return dim(["Choose an output", "Pick where the sound goes in Settings to start audio"]);
     if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
-    return dim(["Choose your devices", "Pick a microphone and an output to start audio"]);
+    return dim(["Choose your devices", "Pick a microphone below and an output in Settings"]);
   }
   const [title, sentence] = state.mute
     ? ["Microphone muted", "Apps hear silence. Click Muted to unmute"]
@@ -144,6 +158,12 @@ function render(state: State) {
   current = state;
   showInput({ options: state.inputs, selected: state.input });
   showOutput({ options: state.outputs, selected: state.output });
+  const preset = state.presets.find((p) => p.id === state.preset) ?? null;
+  showPreset({ options: state.presets, selected: preset });
+  showPresetRows({ presets: state.presets, preset: state.preset });
+  $("#export-preset").setAttribute("aria-label", preset ? `Export ${preset.name}` : "Export");
+  presetProblem.hidden = state.preset_problem === null;
+  presetProblem.textContent = state.preset_problem ? `! ${state.preset_problem}` : "";
   const { text, lit } = describe(state);
   [headline.textContent, detail.textContent] = text;
   detail.classList.toggle("warning", text[1].startsWith("!"));
@@ -468,23 +488,34 @@ async function updateMeters() {
 
 setInterval(() => void updateMeters(), 1000 / 30);
 
-// The views, and the cable setup.
+// The views, Settings, and the cable setup.
 
 const simpleView = $("#simple");
 const advancedView = $("#advanced");
+const setupView = $("#setup");
+const settingsView = $("#settings");
 const views = $("#views");
+const viewName = $("#view-name");
+const done = $<HTMLButtonElement>("#done");
+const openSettings = $<HTMLButtonElement>("#open-settings");
 let advanced = false;
+/** The sub-view open over the main views, if any. */
+let subView: HTMLElement | null = null;
 
-/** The selectors and switches are the same elements in both views, moved over. */
+/**
+ * The selectors and switches are the same elements in both views, moved over.
+ * The output is chosen in Settings, and also in the Advanced view's Output strip.
+ */
 function arrange() {
-  const [input, output, switches] = [$("#input"), $("#output"), $(".switches")];
+  const [input, preset, output, switches] = [$("#input"), $("#preset"), $("#output"), $(".switches")];
   if (advanced) {
-    $(".top-bar").prepend(input);
+    $(".top-bar").prepend(input, preset);
     $(".top-bar").append(switches);
-    $("#send-to").append(output);
   } else {
-    $(".bottom-bar").append(input, output, switches);
+    $(".bottom-bar").append(input, preset, switches);
   }
+  if (advanced && subView !== settingsView) $("#send-to").append(output);
+  else $("#settings .panel").append(output);
   $("#show-simple").setAttribute("aria-pressed", String(!advanced));
   $("#show-advanced").setAttribute("aria-pressed", String(advanced));
 }
@@ -499,19 +530,34 @@ function showView(toAdvanced: boolean) {
 $("#show-simple").addEventListener("click", () => showView(false));
 $("#show-advanced").addEventListener("click", () => showView(true));
 
-const setupView = $("#setup");
-const viewName = $("#view-name");
-const done = $<HTMLButtonElement>("#done");
-
-function showSetup(open: boolean) {
-  simpleView.hidden = open || advanced;
-  advancedView.hidden = open || !advanced;
-  views.hidden = open;
-  setupView.hidden = !open;
-  viewName.hidden = !open;
-  done.hidden = !open;
-  (open ? $("#download") : setupCable.hidden ? mesh : setupCable).focus();
+/** Opens a sub-view in place of the main views, or closes it with `null`. */
+function showSubView(view: HTMLElement | null, name = "") {
+  const from = subView;
+  subView = view;
+  arrange();
+  simpleView.hidden = view !== null || advanced;
+  advancedView.hidden = view !== null || !advanced;
+  setupView.hidden = view !== setupView;
+  settingsView.hidden = view !== settingsView;
+  views.hidden = view !== null;
+  openSettings.hidden = view !== null;
+  viewName.hidden = view === null;
+  viewName.textContent = name;
+  done.hidden = view === null;
+  if (view === setupView) $("#download").focus();
+  else if (view === settingsView) $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  else if (from === settingsView) openSettings.focus();
+  else (setupCable.hidden ? mesh : setupCable).focus();
 }
+
+const showSetup = (open: boolean) => showSubView(open ? setupView : null, "Setup");
+
+openSettings.addEventListener("click", () => showSubView(settingsView, "Settings"));
+$("#new-preset").addEventListener("click", () => void send({ type: "create_preset" }));
+$("#import-preset").addEventListener("click", async () => render(await invoke<State>("import_preset")));
+$("#export-preset").addEventListener("click", async () => {
+  if (current?.preset) render(await invoke<State>("export_preset", { id: current.preset }));
+});
 
 function renderSetup({ cable }: State) {
   $("#cable-status").textContent = cable ? `${cable.name} is installed` : "VB-CABLE is not installed";
@@ -519,7 +565,7 @@ function renderSetup({ cable }: State) {
 }
 
 setupCable.addEventListener("click", () => showSetup(true));
-done.addEventListener("click", () => showSetup(false));
+done.addEventListener("click", () => showSubView(null));
 $("#download").addEventListener("click", () => void invoke("open_cable_download"));
 $("#check").addEventListener("click", () => void refresh());
 

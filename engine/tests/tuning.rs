@@ -14,7 +14,7 @@ fn running(fake: &FakeDevices, settings: &tempfile::TempDir, noise: bool) -> Eng
 }
 
 fn setup(noise: bool) -> (FakeDevices, tempfile::TempDir, Engine) {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let engine = running(&fake, &settings, noise);
     (fake, settings, engine)
 }
@@ -54,15 +54,14 @@ fn assert_close(read: f32, expected: f32, within: f32) {
 }
 
 #[test]
-fn gain_starts_at_0_db_and_noise_strength_at_full() {
-    let (_fake, _settings, engine) = setup(true);
+fn gain_starts_on_and_noise_strength_at_full() {
+    // The first preset sets the gain itself: see presets.rs.
+    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let engine = running(&fake, &settings, true);
 
     let state = engine.state();
 
-    assert_eq!(
-        (state.gain_db, state.gain_on, state.strength),
-        (0.0, true, 100.0)
-    );
+    assert_eq!((state.gain_on, state.strength), (true, 100.0));
 }
 
 #[test]
@@ -159,7 +158,7 @@ fn at_no_strength_the_microphone_is_only_delayed() {
 fn strength_blends_the_cleaned_voice_with_the_microphone_in_step() {
     let signal = noise(BLOCK * 100);
     let at = |strength| {
-        let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+        let (fake, settings) = (FakeDevices::standard(), flat_settings());
         let mut engine = running(&fake, &settings, false);
         engine.send(Command::SetStrength(strength));
         // Restarted, so that the strength is in place from the first sample.

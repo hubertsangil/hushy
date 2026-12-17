@@ -2,7 +2,9 @@
 //!
 //! - `settings.json`: the chosen devices, mute and the default microphones
 //!   Hushy replaced.
-//! - `mics/<key>.json`: how the audio is tuned for one microphone.
+//! - `mics/<key>.json`: how the audio is tuned for one microphone, and the
+//!   preset it uses.
+//! - `presets.json`: the presets, see [`crate::presets`].
 //!
 //! Every file is written beside itself and then renamed over the old one, so a
 //! write that stops part way leaves the previous version intact.
@@ -13,7 +15,7 @@ use std::{fs, io};
 use serde::Serialize;
 
 use crate::eq::{BANDS, default_bands};
-use crate::{Band, Compressor, DefaultMics, Device, Gate, Limiter};
+use crate::{Band, Compressor, DefaultMics, Device, FilterType, Gate, Limiter};
 
 /// How the audio is tuned: everything a microphone remembers.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -82,6 +84,41 @@ impl Default for Tuning {
     }
 }
 
+impl Tuning {
+    /// The first preset: the sound of the setup Hushy replaces. Noise
+    /// cancellation, +6 dB gain and -7 dB at 6 kHz with a Q of 0.71.
+    pub fn first() -> Self {
+        let mut eq = default_bands();
+        // The peak nearest 6 kHz.
+        eq[3] = Band {
+            kind: FilterType::Peak,
+            frequency: 6000.0,
+            gain_db: -7.0,
+            q: 0.71,
+        };
+        Self {
+            gain_db: 6.0,
+            eq,
+            ..Self::default()
+        }
+    }
+
+    /// The same tuning with each value in its range.
+    pub fn in_range(self) -> Self {
+        Self {
+            strength: crate::strength_in_range(self.strength),
+            gain_db: crate::gain_in_range(self.gain_db),
+            eq: self.eq.map(Band::in_range),
+            gate: self.gate.in_range(),
+            compressor: self.compressor.in_range(),
+            limiter: self.limiter.in_range(),
+            tone: crate::tone_in_range(self.tone),
+            room: crate::room_in_range(self.room),
+            ..self
+        }
+    }
+}
+
 /// Files without a version are from before the tuning moved to the microphones.
 const VERSION: u32 = 2;
 
@@ -101,6 +138,9 @@ pub(crate) struct Settings {
     /// that has no tuning of its own takes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tuning: Option<Tuning>,
+    /// The preset that tuning belongs to, kept with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
 }
 
 const FILE: &str = "settings.json";
@@ -111,8 +151,9 @@ impl Settings {
         output: Option<Device>,
         mute: bool,
         previous_mics: Option<DefaultMics>,
-        tuning: Option<Tuning>,
+        tuning: Option<(Option<String>, Tuning)>,
     ) -> Self {
+        let (preset, tuning) = tuning.unzip();
         Self {
             version: VERSION,
             input,
@@ -120,6 +161,7 @@ impl Settings {
             mute,
             previous_mics,
             tuning,
+            preset: preset.flatten(),
         }
     }
 
@@ -143,7 +185,7 @@ impl Settings {
     fn upgrade(&mut self, dir: &Path, tuning: Tuning) {
         match &self.input {
             Some(mic) if load_tuning(dir, &mic.id).is_none() => {
-                if save_tuning(dir, mic, &tuning).is_err() {
+                if save_tuning(dir, mic, None, &tuning).is_err() {
                     // The old file stays as it is, to try again at the next start.
                     self.tuning = Some(tuning);
                     return;
@@ -169,23 +211,63 @@ struct MicFile {
     /// Only to help a person who reads the file.
     #[serde(default)]
     name: String,
+    /// None in files from before presets.
+    #[serde(default)]
+    preset: Option<String>,
     tuning: Tuning,
 }
 
-/// The tuning remembered for a microphone, if it has one.
-pub(crate) fn load_tuning(dir: &Path, mic: &str) -> Option<Tuning> {
+/// The preset and tuning remembered for a microphone, if it has them.
+pub(crate) fn load_tuning(dir: &Path, mic: &str) -> Option<(Option<String>, Tuning)> {
     let bytes = fs::read(mic_path(dir, mic)).ok()?;
     let file: MicFile = serde_json::from_slice(&bytes).ok()?;
-    (file.mic == mic).then_some(file.tuning)
+    (file.mic == mic).then_some((file.preset, file.tuning))
 }
 
-pub(crate) fn save_tuning(dir: &Path, mic: &Device, tuning: &Tuning) -> io::Result<()> {
+pub(crate) fn save_tuning(
+    dir: &Path,
+    mic: &Device,
+    preset: Option<&str>,
+    tuning: &Tuning,
+) -> io::Result<()> {
     let file = MicFile {
         mic: mic.id.clone(),
         name: mic.name.clone(),
+        preset: preset.map(str::to_owned),
         tuning: tuning.clone(),
     };
     write(&mic_path(dir, &mic.id), &file)
+}
+
+/// Moves every microphone that used a preset to another one, with its tuning.
+/// A file that cannot be read or written is left: at its next selection the
+/// microphone keeps its own tuning.
+pub(crate) fn move_mics(dir: &Path, from: &str, to: &str, tuning: &Tuning) {
+    for (path, mut file) in mic_files(dir) {
+        if file.preset.as_deref() == Some(from) {
+            file.preset = Some(to.to_owned());
+            file.tuning = tuning.clone();
+            let _ = write(&path, &file);
+        }
+    }
+}
+
+/// Whether a microphone other than `except` uses the preset.
+pub(crate) fn preset_used(dir: &Path, preset: &str, except: &str) -> bool {
+    mic_files(dir).any(|(_, file)| file.mic != except && file.preset.as_deref() == Some(preset))
+}
+
+/// Every microphone file that can be read.
+fn mic_files(dir: &Path) -> impl Iterator<Item = (PathBuf, MicFile)> {
+    let entries = fs::read_dir(dir.join("mics")).into_iter().flatten();
+    entries.filter_map(|entry| {
+        let path = entry.ok()?.path();
+        if path.extension().is_none_or(|e| e != "json") {
+            return None;
+        }
+        let file = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
+        Some((path, file))
+    })
 }
 
 /// Device ids can hold characters a file name cannot, so the name is a hash of
@@ -200,7 +282,7 @@ fn mic_path(dir: &Path, mic: &str) -> PathBuf {
 
 /// Writes beside the file, then renames over it, so an interrupted write
 /// leaves the previous version intact.
-fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
+pub(crate) fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }

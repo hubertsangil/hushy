@@ -72,7 +72,7 @@ Choices so far:
 - Mute fades over 5 ms and is remembered across restarts, so a muted user never goes live by starting Hushy. Bypass starts off.
 - A level bar rises at once and falls 30 dB a second; "Clipping" stays 2 s after the last clipped sample. The mesh dots run from 45% opacity at -60 dB to full at -18 dB.
 - A microphone that clips by itself reads "! Your microphone is too loud. Lower its level in your sound settings"; clipping added by gain reads "! Your voice is too loud. Lower the gain".
-- Gain starts at 0 dB and noise strength at 100%. While a processor is off its fader is dimmed and reads "Off".
+- The gain fader's default (double-click) is 0 dB and noise strength starts at 100%; the first preset sets the gain to +6 dB. While a processor is off its fader is dimmed and reads "Off".
 - Advanced view: the six strips (Input gain, Noise, Gate, Compressor, Limiter, Output) fill the bottom, under the EQ panel. It has no headline, so a line over the EQ graph says only what needs attention.
 - Gate: off by default, so the first preset sounds like the setup it replaces; -45 dB, attack 3 ms, hold 120 ms, release 150 ms once on. Threshold runs -80 to 0 dB, attack 0.1 to 100 ms, hold 0 to 1000 ms, release 10 to 1000 ms. It sits after the EQ and before room, and closes to silence. Its "Level" meter shows what it listens to.
 - Compressor: off by default, like the gate; -18 dB, 3:1, attack 10 ms, release 120 ms, makeup +3 dB once on. Threshold runs -60 to 0 dB, ratio 1:1 to 20:1, attack 0.1 to 100 ms, release 10 to 1000 ms, makeup 0 to +24 dB. Its strip has three narrow columns (Thresh., Ratio, Reduction).
@@ -86,6 +86,10 @@ Choices so far:
 - A fader also takes Page Up/Down, Home, End, and Delete for its default. A click on the track jumps there; Shift-drag moves a fifth as far.
 - While Hushy is the default microphone, a caption under the mesh sentence reads "Apps using another microphone? Choose CABLE Output in them".
 - The cable step's footnote credits VB-Audio and says VB-CABLE is donationware, as its license requires.
+- Presets: one is always in use, and every change goes into it, so there is no Save. The first is "Calls" (noise cancellation, +6 dB, -7 dB at 6 kHz, Q 0.71). An update from a version without presets keeps the sound as "My old setup", in use. New preset copies the sound in use and puts the copy in use; Duplicate (named "<name> copy", after its row) and Import add a row and leave the sound alone. A taken name gets a number ("Calls 2"). Each microphone remembers its preset, which is what "Settings are saved for each microphone" under the Presets panel means. A microphone used for the first time gets its own copy of the preset in use, named after it ("Webcam", or "Webcam 2" if taken); the first microphone takes the preset in use as it is. Microphones share a sound only when the user picks the same preset for both. A microphone from before presets takes the preset with its sound, or gets one named after it. A presets file that cannot be read is never written over, and microphones keep the preset they had: the `!` line says so until Hushy starts again. Deleting the preset in use, or one another microphone uses, moves to the first preset. The last preset cannot be deleted: its Delete is dimmed and says why on hover.
+- Rename turns the row's name into a field: Enter or leaving it applies, Esc cancels. Export saves the preset in use; a failed import or export shows a `!` line under the Presets panel.
+- Settings holds only General (Output device) and Presets until the hotkeys and start-with-computer exist. The output moved there from the Simple bottom bar, which now holds Microphone and Preset; Advanced keeps Send to. "Ctrl+Alt+P for next" is left out until the hotkey exists.
+- A dialog's backdrop is `--bg-canvas` at 70% opacity, rounded like the window.
 
 ## Check
 

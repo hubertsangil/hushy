@@ -9,6 +9,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 hushy-engine = { path = "../engine" }
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
