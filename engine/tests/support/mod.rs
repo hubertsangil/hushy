@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use hushy_engine::{CaptureFn, Command, DefaultMics, Device, Devices, Engine, PlaybackFn, Stream};
@@ -19,6 +20,7 @@ struct Hardware {
     captures: HashMap<String, CaptureFn>,
     playbacks: HashMap<String, (u32, PlaybackFn)>,
     broken: Vec<String>,
+    failed: HashMap<String, Arc<AtomicBool>>,
     defaults: DefaultMics,
     refuses_defaults: bool,
 }
@@ -76,6 +78,15 @@ impl FakeDevices {
         self.0.lock().unwrap().broken.push(id.into());
     }
 
+    pub fn repair_device(&self, id: &str) {
+        self.0.lock().unwrap().broken.retain(|b| b != id);
+    }
+
+    /// Reports an error on this device's open stream.
+    pub fn fail_stream(&self, id: &str) {
+        self.0.lock().unwrap().failed[id].store(true, Ordering::Relaxed);
+    }
+
     pub fn is_open(&self, id: &str) -> bool {
         let hw = self.0.lock().unwrap();
         hw.captures.contains_key(id) || hw.playbacks.contains_key(id)
@@ -112,9 +123,14 @@ fn device(id: &str, name: &str) -> Device {
 struct FakeStream {
     hardware: Arc<Mutex<Hardware>>,
     id: String,
+    failed: Arc<AtomicBool>,
 }
 
-impl Stream for FakeStream {}
+impl Stream for FakeStream {
+    fn failed(&self) -> bool {
+        self.failed.load(Ordering::Relaxed)
+    }
+}
 
 impl Drop for FakeStream {
     fn drop(&mut self) {
@@ -126,13 +142,16 @@ impl Drop for FakeStream {
 
 impl FakeDevices {
     fn open(&self, id: &str, known: fn(&Hardware) -> &[Device]) -> Result<Box<dyn Stream>, String> {
-        let hw = self.0.lock().unwrap();
+        let mut hw = self.0.lock().unwrap();
         if hw.broken.iter().any(|b| b == id) || !known(&hw).iter().any(|d| d.id == id) {
             return Err(format!("cannot open {id}"));
         }
+        let failed = Arc::<AtomicBool>::default();
+        hw.failed.insert(id.into(), failed.clone());
         Ok(Box::new(FakeStream {
             hardware: self.0.clone(),
             id: id.into(),
+            failed,
         }))
     }
 }

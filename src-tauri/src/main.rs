@@ -3,10 +3,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use hushy_engine::{Command, Devices, Engine, Meters, State, SystemDevices};
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 #[tauri::command]
 fn state(engine: tauri::State<Mutex<Engine>>) -> State {
@@ -41,6 +41,25 @@ fn open_cable_download() -> Result<(), String> {
         .spawn()
         .map(drop)
         .map_err(|error| error.to_string())
+}
+
+/// Lets the engine look after its devices once a second, and tells the window
+/// what that changed.
+fn watch(app: AppHandle) {
+    loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let (before, after) = {
+            let engine = app.state::<Mutex<Engine>>();
+            let mut engine = engine.lock().unwrap();
+            let before = engine.state();
+            engine.send(Command::Watch);
+            (before, engine.state())
+        };
+        if before != after {
+            // Failing only means the window is gone, and the app with it.
+            let _ = app.emit("state", after);
+        }
+    }
 }
 
 /// Matches `identifier` in tauri.conf.json, which names the settings folder.
@@ -82,6 +101,8 @@ fn main() {
                 started.elapsed().as_millis()
             );
             app.manage(Mutex::new(engine));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || watch(handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

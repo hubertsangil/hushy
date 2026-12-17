@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use crate::drift::DriftReader;
 use crate::meters::Levels;
 use crate::noise::NoiseFilter;
 use crate::{CaptureFn, PlaybackFn};
@@ -18,6 +19,7 @@ pub(crate) fn pipe(
     // Held back beyond each block, to absorb uneven callback timing.
     let cushion = rate as usize / 100;
     let mut primed = false;
+    let mut drift = DriftReader::new(rate, cushion);
     let mut filter = NoiseFilter::new(rate, noise);
 
     let input_levels = levels.clone();
@@ -41,11 +43,24 @@ pub(crate) fn pipe(
             if let Ok(chunk) = consumer.read_chunk(excess) {
                 chunk.commit_all();
             }
+            drift.reset();
         }
         primed |= consumer.slots() >= frames + cushion;
+        let step = if primed {
+            drift.step(consumer.slots(), frames)
+        } else {
+            1.0
+        };
         for frame in data.chunks_exact_mut(channels) {
-            let sample = if primed { consumer.pop().ok() } else { None };
-            primed &= sample.is_some();
+            let sample = if primed {
+                drift.next(&mut consumer, step)
+            } else {
+                None
+            };
+            if primed && sample.is_none() {
+                primed = false;
+                drift.reset();
+            }
             frame.fill(sample.unwrap_or(0.0));
         }
         levels.output.add(data);
