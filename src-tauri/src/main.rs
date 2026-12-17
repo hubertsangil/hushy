@@ -20,6 +20,23 @@ fn send(engine: tauri::State<Mutex<Engine>>, command: Command) -> State {
     engine.state()
 }
 
+/// Opens the virtual cable's download page in the browser. Hushy itself
+/// never goes online.
+#[tauri::command]
+fn open_cable_download() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let (program, url) = ("explorer", "https://vb-audio.com/Cable/");
+    #[cfg(target_os = "macos")]
+    let (program, url) = ("open", "https://existential.audio/blackhole/");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let (program, url) = ("xdg-open", "https://vb-audio.com/Cable/");
+    std::process::Command::new(program)
+        .arg(url)
+        .spawn()
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
 fn main() {
     let started = Instant::now();
     tauri::Builder::default()
@@ -33,7 +50,7 @@ fn main() {
             app.manage(Mutex::new(engine));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, send])
+        .invoke_handler(tauri::generate_handler![state, send, open_cable_download])
         .run(tauri::generate_context!())
         .expect("could not start Hushy");
 }

@@ -1,14 +1,31 @@
-//! What the engine remembers between runs: the chosen devices.
+//! What the engine remembers between runs: the chosen devices and the noise switch.
 
 use std::path::Path;
 use std::{fs, io};
 
 use crate::Device;
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Settings {
     pub input: Option<Device>,
     pub output: Option<Device>,
+    /// Noise cancellation, on unless the user turned it off.
+    #[serde(default = "on")]
+    pub noise: bool,
+}
+
+fn on() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            input: None,
+            output: None,
+            noise: on(),
+        }
+    }
 }
 
 const FILE: &str = "settings.json";

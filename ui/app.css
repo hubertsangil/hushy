@@ -3,6 +3,10 @@
   --font-family-sans: "Geist Variable", "Geist", system-ui, sans-serif;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -97,19 +101,150 @@ main {
   padding: var(--space-4);
 }
 
-.status {
+.view-name {
+  color: var(--text-secondary);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--size-control-md);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.button.primary {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.title-button {
+  height: var(--size-control-sm);
+  margin-right: var(--space-2);
+}
+
+/* The Simple view: the mic mesh, which toggles noise cancellation, over its status. */
+.hero {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.mesh {
+  display: grid;
+  place-items: center;
+  width: 300px;
+  height: 300px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-disabled);
+}
+
+.mesh.lit {
+  color: var(--text-primary);
+}
+
+.mesh svg {
+  width: 269px;
+  height: 269px;
+  fill: currentColor;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
+  height: 112px; /* holds the cable button, so the mesh never moves */
+  margin-top: 22px;
   text-align: center;
 }
 
 .status p {
   max-width: 600px;
   color: var(--text-secondary);
+}
+
+.status .button {
+  width: 120px;
+  padding: 0;
+}
+
+/* Sub-views: Setup. */
+.sub-view {
+  align-items: center;
+  padding: var(--space-7);
+}
+
+.setup-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6) 0;
+  text-align: center;
+}
+
+.setup-heading p,
+.footnote {
+  color: var(--text-secondary);
+}
+
+.card {
+  width: 600px;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.card-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-5) 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.card-buttons {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.card-buttons .button {
+  padding: 0 var(--space-6);
+}
+
+.footnote {
+  width: 600px;
+  margin-top: var(--space-4);
+  padding-left: var(--space-5);
 }
 
 .bottom-bar {

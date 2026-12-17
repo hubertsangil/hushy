@@ -1,3 +1,5 @@
+//! With noise cancellation off, the microphone reaches the output untouched.
+
 mod support;
 
 use hushy_engine::{Command, Engine, Status};
@@ -8,6 +10,7 @@ fn selecting_a_microphone_and_an_output_passes_audio_through_unchanged() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
 
     select(&mut engine, "usb", "speakers");
 
@@ -40,6 +43,7 @@ fn refresh_lists_a_microphone_plugged_in_later() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
 
     fake.plug_input("headset", "Headset");
     engine.send(Command::Refresh);
@@ -52,6 +56,7 @@ fn a_stereo_output_gets_the_microphone_on_both_channels() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
 
     let signal = ramp(BLOCK * 10);
@@ -69,6 +74,7 @@ fn a_stereo_microphone_is_mixed_down_evenly() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
 
     let stereo = [0.5, 0.25].repeat(BLOCK * 4);
@@ -85,6 +91,7 @@ fn the_output_runs_at_the_microphones_sample_rate() {
     fake.set_rate("usb", 44_100);
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
 
     select(&mut engine, "usb", "speakers");
 
@@ -96,6 +103,7 @@ fn choosing_another_microphone_closes_the_first() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
 
     engine.send(Command::SelectInput("webcam".into()));
@@ -114,6 +122,7 @@ fn audio_that_piles_up_is_skipped_so_delay_stays_bounded() {
     let fake = FakeDevices::standard();
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
 
     // Half a second arrives while the output is stalled.
@@ -133,6 +142,7 @@ fn a_device_that_cannot_open_is_reported() {
     fake.break_device("speakers");
     let settings = tempfile::tempdir().unwrap();
     let mut engine = Engine::new(fake.clone(), settings.path());
+    engine.send(Command::SetNoise(false));
 
     select(&mut engine, "usb", "speakers");
 

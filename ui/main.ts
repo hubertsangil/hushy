@@ -13,56 +13,107 @@ interface State {
   output: Option | null;
   status: "idle" | "running" | "failed";
   warning: string | null;
+  noise: boolean;
+  cable: Option | null;
 }
 
-type Command = { type: "select_input" | "select_output"; id: string } | { type: "refresh" };
+type Command =
+  | { type: "select_input" | "select_output"; value: string }
+  | { type: "set_noise"; value: boolean }
+  | { type: "refresh" };
 
-const headline = document.querySelector<HTMLElement>("#headline")!;
-const detail = document.querySelector<HTMLElement>("#detail")!;
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+const headline = $("#headline");
+const detail = $("#detail");
+const mesh = $<HTMLButtonElement>("#mesh");
+const setupCable = $<HTMLButtonElement>("#setup-cable");
+let current: State | null = null;
 
 async function send(command: Command) {
   render(await invoke<State>("send", { command }));
 }
 
 const refresh = () => send({ type: "refresh" });
-const showInput = dropdown(document.querySelector("#input")!, "Microphone", refresh, (id) =>
-  void send({ type: "select_input", id }),
+const showInput = dropdown($("#input"), "Microphone", refresh, (id) =>
+  void send({ type: "select_input", value: id }),
 );
-const showOutput = dropdown(document.querySelector("#output")!, "Output", refresh, (id) =>
-  void send({ type: "select_output", id }),
+const showOutput = dropdown($("#output"), "Output", refresh, (id) =>
+  void send({ type: "select_output", value: id }),
 );
 
-function describe({ inputs, outputs, input, output, status, warning }: State): [string, string] {
+/** The status headline and sentence, and whether the mesh shows noise cancelling at work. */
+function describe(state: State): { text: [string, string]; lit: boolean } {
+  const { inputs, outputs, input, output, status, warning, noise, cable } = state;
   const missing = (device: Option | null, present: Option[]) =>
     device !== null && !present.some((d) => d.id === device.id);
+  const dim = (text: [string, string]) => ({ text, lit: false });
 
-  if (status === "running") {
-    const sentence = warning ? `! ${warning}` : `Sound goes to ${output!.name} unchanged`;
-    return ["Microphone passing through", sentence];
-  }
   if (status === "failed") {
     if (missing(input, inputs)) {
-      return ["Microphone disconnected", `! Reconnect ${input!.name} and choose it again, or choose another one below`];
+      return dim(["Microphone disconnected", `! Reconnect ${input!.name} and choose it again, or choose another one below`]);
     }
     if (missing(output, outputs)) {
-      return ["Output disconnected", `! Reconnect ${output!.name} and choose it again, or choose another one below`];
+      return dim(["Output disconnected", `! Reconnect ${output!.name} and choose it again, or choose another one below`]);
     }
-    return ["Audio could not start", `! ${warning}. Choose another device below`];
+    return dim(["Audio could not start", `! ${warning}. Choose another device below`]);
   }
-  if (input) return ["Choose an output", "Pick where the sound goes to start audio"];
-  if (output) return ["Choose a microphone", "Pick the microphone to start audio"];
-  return ["Choose your devices", "Pick a microphone and an output to start audio"];
+  if (!cable) return dim(["Virtual cable not found", "Apps cannot hear Hushy until you add it"]);
+  if (status === "idle") {
+    if (input) return dim(["Choose an output", "Pick where the sound goes to start audio"]);
+    if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
+    return dim(["Choose your devices", "Pick a microphone and an output to start audio"]);
+  }
+  const [title, sentence] = noise
+    ? ["Noise cancelling on", "Click the mesh to turn it off"]
+    : ["Noise cancelling off", "Click the mesh to turn it on"];
+  return { text: [title, warning ? `! ${warning}` : sentence], lit: noise };
 }
 
 function render(state: State) {
+  current = state;
   showInput({ options: state.inputs, selected: state.input });
   showOutput({ options: state.outputs, selected: state.output });
-  [headline.textContent, detail.textContent] = describe(state);
+  const { text, lit } = describe(state);
+  [headline.textContent, detail.textContent] = text;
+  mesh.setAttribute("aria-pressed", String(state.noise));
+  mesh.classList.toggle("lit", lit);
+  setupCable.hidden = state.cable !== null;
+  renderSetup(state);
 }
 
+mesh.addEventListener("click", () => {
+  if (current) void send({ type: "set_noise", value: !current.noise });
+});
+
+// The cable setup view.
+
+const simpleView = $("#simple");
+const setupView = $("#setup");
+const viewName = $("#view-name");
+const done = $<HTMLButtonElement>("#done");
+
+function showSetup(open: boolean) {
+  simpleView.hidden = open;
+  setupView.hidden = !open;
+  viewName.hidden = !open;
+  done.hidden = !open;
+  (open ? $("#download") : setupCable.hidden ? mesh : setupCable).focus();
+}
+
+function renderSetup({ cable }: State) {
+  $("#cable-status").textContent = cable ? `${cable.name} is installed` : "VB-CABLE is not installed";
+  $("#cable-icon").innerHTML = cable ? `<path d="m3 8.5 3.5 3.5L13 5" />` : `<path d="m4 4 8 8M12 4l-8 8" />`;
+}
+
+setupCable.addEventListener("click", () => showSetup(true));
+done.addEventListener("click", () => showSetup(false));
+$("#download").addEventListener("click", () => void invoke("open_cable_download"));
+$("#check").addEventListener("click", () => void refresh());
+
 const appWindow = getCurrentWindow();
-document.querySelector("#minimize")!.addEventListener("click", () => void appWindow.minimize());
-document.querySelector("#close")!.addEventListener("click", () => void appWindow.close());
+$("#minimize").addEventListener("click", () => void appWindow.minimize());
+$("#close").addEventListener("click", () => void appWindow.close());
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
 void invoke<State>("state").then(render);

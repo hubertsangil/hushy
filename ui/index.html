@@ -14,8 +14,10 @@
             <circle cx="212" cy="128" r="30" />
           </svg>
           <span class="type-label">Hushy</span>
+          <span id="view-name" class="type-label view-name" hidden>Setup</span>
         </div>
         <div class="window-buttons">
+          <button type="button" id="done" class="button title-button type-label" hidden>Done</button>
           <button type="button" id="minimize" class="icon-button" aria-label="Minimize">
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
           </button>
@@ -24,15 +26,54 @@
           </button>
         </div>
       </header>
-      <main>
-        <section class="status" aria-live="polite">
-          <h1 id="headline" class="type-headline"></h1>
-          <p id="detail" class="type-body"></p>
+      <main id="simple">
+        <section class="hero">
+          <button type="button" id="mesh" class="mesh" aria-label="Noise cancellation" aria-pressed="false">
+            <svg viewBox="0 0 256 256" aria-hidden="true">
+              <circle cx="26.0" cy="128.0" r="6.82"/><circle cx="43.0" cy="157.44" r="7.9"/><circle cx="60.0" cy="186.89" r="7.9"/><circle cx="77.0" cy="216.33" r="6.82"/>
+              <circle cx="43.0" cy="98.56" r="7.9"/><circle cx="60.0" cy="128.0" r="9.88"/><circle cx="77.0" cy="157.44" r="10.7"/><circle cx="94.0" cy="186.89" r="9.88"/>
+              <circle cx="111.0" cy="216.33" r="7.9"/><circle cx="60.0" cy="69.11" r="7.9"/><circle cx="77.0" cy="98.56" r="10.7"/><circle cx="94.0" cy="128.0" r="12.94"/>
+              <circle cx="111.0" cy="157.44" r="12.94"/><circle cx="128.0" cy="186.89" r="10.7"/><circle cx="145.0" cy="216.33" r="7.9"/><circle cx="77.0" cy="39.67" r="6.82"/>
+              <circle cx="94.0" cy="69.11" r="9.88"/><circle cx="111.0" cy="98.56" r="12.94"/><circle cx="128.0" cy="128.0" r="16.0"/><circle cx="145.0" cy="157.44" r="12.94"/>
+              <circle cx="162.0" cy="186.89" r="9.88"/><circle cx="179.0" cy="216.33" r="6.82"/><circle cx="111.0" cy="39.67" r="7.9"/><circle cx="128.0" cy="69.11" r="10.7"/>
+              <circle cx="145.0" cy="98.56" r="12.94"/><circle cx="162.0" cy="128.0" r="12.94"/><circle cx="179.0" cy="157.44" r="10.7"/><circle cx="196.0" cy="186.89" r="7.9"/>
+              <circle cx="145.0" cy="39.67" r="7.9"/><circle cx="162.0" cy="69.11" r="9.88"/><circle cx="179.0" cy="98.56" r="10.7"/><circle cx="196.0" cy="128.0" r="9.88"/>
+              <circle cx="213.0" cy="157.44" r="7.9"/><circle cx="179.0" cy="39.67" r="6.82"/><circle cx="196.0" cy="69.11" r="7.9"/><circle cx="213.0" cy="98.56" r="7.9"/>
+              <circle cx="230.0" cy="128.0" r="6.82"/>
+            </svg>
+          </button>
+          <div class="status" aria-live="polite">
+            <h1 id="headline" class="type-headline"></h1>
+            <p id="detail" class="type-body"></p>
+            <button type="button" id="setup-cable" class="button primary type-label" hidden>Set up cable</button>
+          </div>
         </section>
         <div class="bottom-bar">
           <div id="input"></div>
           <div id="output"></div>
         </div>
+      </main>
+      <main id="setup" class="sub-view" hidden>
+        <div class="setup-heading">
+          <h1 class="type-headline">Add the virtual cable</h1>
+          <p class="type-body">Hushy sends your clean voice through it to Discord, games and OBS.</p>
+        </div>
+        <section class="card">
+          <h2 class="card-status type-label">
+            <svg id="cable-icon" class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+            <span id="cable-status"></span>
+          </h2>
+          <ol class="steps">
+            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">1</span>Download VB-CABLE from vb-audio.com.</li>
+            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">2</span>Run the installer as administrator.</li>
+            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">3</span>Restart the computer if Windows asks.</li>
+          </ol>
+          <div class="card-buttons">
+            <button type="button" id="download" class="button primary type-label">Open download page</button>
+            <button type="button" id="check" class="button type-label">Check again</button>
+          </div>
+        </section>
+        <p class="footnote type-caption">On macOS, this step uses BlackHole.</p>
       </main>
     </div>
     <script type="module" src="/main.ts"></script>

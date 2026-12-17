@@ -1,3 +1,13 @@
 [workspace]
 members = ["engine", "src-tauri"]
 resolver = "3"
+
+# Noise cancellation must keep up with real time in debug builds too.
+[profile.dev.package.nnnoiseless]
+opt-level = 3
+
+[profile.dev.package.rustfft]
+opt-level = 3
+
+[profile.dev.package.realfft]
+opt-level = 3
