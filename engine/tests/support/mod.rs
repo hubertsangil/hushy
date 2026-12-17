@@ -1,0 +1,184 @@
+//! Fake sound devices that the tests feed and listen to.
+// Each test file uses a different part of this module.
+#![allow(dead_code)]
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use hushy_engine::{CaptureFn, Command, Device, Devices, Engine, PlaybackFn, Stream};
+
+pub const RATE: u32 = 48_000;
+/// 10 ms, the block size the fake devices run at.
+pub const BLOCK: usize = 480;
+
+#[derive(Default)]
+struct Hardware {
+    inputs: Vec<Device>,
+    outputs: Vec<Device>,
+    rates: HashMap<String, u32>,
+    captures: HashMap<String, CaptureFn>,
+    playbacks: HashMap<String, (u32, PlaybackFn)>,
+    broken: Vec<String>,
+}
+
+#[derive(Clone, Default)]
+pub struct FakeDevices(Arc<Mutex<Hardware>>);
+
+impl FakeDevices {
+    /// Two microphones and two outputs, all at 48 kHz.
+    pub fn standard() -> Self {
+        let fake = Self::default();
+        fake.plug_input("usb", "USB Microphone");
+        fake.plug_input("webcam", "Webcam");
+        fake.plug_output("speakers", "Speakers");
+        fake.plug_output("cable", "CABLE Input");
+        fake
+    }
+
+    pub fn plug_input(&self, id: &str, name: &str) {
+        self.0.lock().unwrap().inputs.push(device(id, name));
+    }
+
+    pub fn plug_output(&self, id: &str, name: &str) {
+        self.0.lock().unwrap().outputs.push(device(id, name));
+    }
+
+    pub fn unplug(&self, id: &str) {
+        let mut hw = self.0.lock().unwrap();
+        hw.inputs.retain(|d| d.id != id);
+        hw.outputs.retain(|d| d.id != id);
+    }
+
+    pub fn set_rate(&self, id: &str, rate: u32) {
+        self.0.lock().unwrap().rates.insert(id.into(), rate);
+    }
+
+    /// Makes opening this device fail.
+    pub fn break_device(&self, id: &str) {
+        self.0.lock().unwrap().broken.push(id.into());
+    }
+
+    pub fn is_open(&self, id: &str) -> bool {
+        let hw = self.0.lock().unwrap();
+        hw.captures.contains_key(id) || hw.playbacks.contains_key(id)
+    }
+
+    pub fn playback_rate(&self, id: &str) -> Option<u32> {
+        self.0.lock().unwrap().playbacks.get(id).map(|p| p.0)
+    }
+
+    /// Delivers samples from a microphone, if the engine is listening to it.
+    pub fn speak(&self, id: &str, samples: &[f32], channels: usize) {
+        if let Some(capture) = self.0.lock().unwrap().captures.get_mut(id) {
+            capture(samples, channels);
+        }
+    }
+
+    /// Takes the next frames an output plays. Silence if nothing is playing.
+    pub fn hear(&self, id: &str, frames: usize, channels: usize) -> Vec<f32> {
+        let mut buffer = vec![0.0; frames * channels];
+        if let Some((_, fill)) = self.0.lock().unwrap().playbacks.get_mut(id) {
+            fill(&mut buffer, channels);
+        }
+        buffer
+    }
+}
+
+fn device(id: &str, name: &str) -> Device {
+    Device {
+        id: id.into(),
+        name: name.into(),
+    }
+}
+
+struct FakeStream {
+    hardware: Arc<Mutex<Hardware>>,
+    id: String,
+}
+
+impl Stream for FakeStream {}
+
+impl Drop for FakeStream {
+    fn drop(&mut self) {
+        let mut hw = self.hardware.lock().unwrap();
+        hw.captures.remove(&self.id);
+        hw.playbacks.remove(&self.id);
+    }
+}
+
+impl FakeDevices {
+    fn open(&self, id: &str, known: fn(&Hardware) -> &[Device]) -> Result<Box<dyn Stream>, String> {
+        let hw = self.0.lock().unwrap();
+        if hw.broken.iter().any(|b| b == id) || !known(&hw).iter().any(|d| d.id == id) {
+            return Err(format!("cannot open {id}"));
+        }
+        Ok(Box::new(FakeStream {
+            hardware: self.0.clone(),
+            id: id.into(),
+        }))
+    }
+}
+
+impl Devices for FakeDevices {
+    fn inputs(&self) -> Vec<Device> {
+        self.0.lock().unwrap().inputs.clone()
+    }
+
+    fn outputs(&self) -> Vec<Device> {
+        self.0.lock().unwrap().outputs.clone()
+    }
+
+    fn input_rate(&self, id: &str) -> Result<u32, String> {
+        Ok(*self.0.lock().unwrap().rates.get(id).unwrap_or(&RATE))
+    }
+
+    fn capture(&self, id: &str, on_audio: CaptureFn) -> Result<Box<dyn Stream>, String> {
+        let stream = self.open(id, |hw| &hw.inputs)?;
+        self.0.lock().unwrap().captures.insert(id.into(), on_audio);
+        Ok(stream)
+    }
+
+    fn playback(&self, id: &str, rate: u32, fill: PlaybackFn) -> Result<Box<dyn Stream>, String> {
+        let stream = self.open(id, |hw| &hw.outputs)?;
+        self.0
+            .lock()
+            .unwrap()
+            .playbacks
+            .insert(id.into(), (rate, fill));
+        Ok(stream)
+    }
+}
+
+pub fn select(engine: &mut Engine, input: &str, output: &str) {
+    engine.send(Command::SelectInput(input.into()));
+    engine.send(Command::SelectOutput(output.into()));
+}
+
+/// A signal whose every sample is distinct and nonzero, so any change shows.
+pub fn ramp(samples: usize) -> Vec<f32> {
+    (1..=samples)
+        .map(|n| n as f32 / (samples + 1) as f32)
+        .collect()
+}
+
+/// Feeds `signal` into a microphone block by block while the output plays.
+/// Returns what was heard.
+pub fn run(
+    fake: &FakeDevices,
+    (input, input_channels): (&str, usize),
+    (output, output_channels): (&str, usize),
+    signal: &[f32],
+) -> Vec<f32> {
+    let mut heard = Vec::new();
+    for block in signal.chunks(BLOCK * input_channels) {
+        fake.speak(input, block, input_channels);
+        heard.extend(fake.hear(output, BLOCK, output_channels));
+    }
+    heard
+}
+
+/// Splits off the leading silence: the delay in samples and the audio after it.
+pub fn after_silence(heard: &[f32]) -> (usize, &[f32]) {
+    let delay = heard.iter().position(|&s| s != 0.0).unwrap_or(heard.len());
+    (delay, &heard[delay..])
+}

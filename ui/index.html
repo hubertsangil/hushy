@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hushy</title>
+  </head>
+  <body>
+    <div class="window">
+      <header class="title-bar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <circle cx="44" cy="128" r="30" /><circle cx="86" cy="200.75" r="30" /><circle cx="86" cy="55.25" r="30" />
+            <circle cx="128" cy="128" r="36" /><circle cx="170" cy="200.75" r="30" /><circle cx="170" cy="55.25" r="30" />
+            <circle cx="212" cy="128" r="30" />
+          </svg>
+          <span class="type-label">Hushy</span>
+        </div>
+        <div class="window-buttons">
+          <button type="button" id="minimize" class="icon-button" aria-label="Minimize">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+          </button>
+          <button type="button" id="close" class="icon-button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+      </header>
+      <main>
+        <section class="status" aria-live="polite">
+          <h1 id="headline" class="type-headline"></h1>
+          <p id="detail" class="type-body"></p>
+        </section>
+        <div class="bottom-bar">
+          <div id="input"></div>
+          <div id="output"></div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,215 @@
+:root {
+  /* The bundled font files register under this name. */
+  --font-family-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text-primary);
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+.title-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px; /* 43 plus the 1 px divider */
+  padding: 0 var(--space-2) 0 18px;
+  border-bottom: var(--border-thin) solid var(--border-subtle);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brand > * {
+  pointer-events: none;
+}
+
+.window-buttons {
+  display: flex;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+
+.icon-button:hover {
+  color: var(--text-primary);
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.status {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.status p {
+  max-width: 600px;
+  color: var(--text-secondary);
+}
+
+.bottom-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: 84px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.dropdown {
+  position: relative;
+  width: 240px;
+}
+
+.dropdown-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--size-control-md);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.dropdown-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dropdown-text .type-caption {
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown .icon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+/* Opens upward: the dropdowns sit in the bottom bar. */
+.menu {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  width: 240px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.menu-heading {
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-secondary);
+}
+
+.menu ul {
+  max-height: 408px; /* twelve rows */
+  overflow-y: auto;
+  list-style: none;
+  outline: none;
+}
+
+.menu li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 232px;
+  height: 34px;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+}
+
+.menu li span {
+  flex: 1;
+}
+
+/* The highlighted row is also outlined when driven by keyboard, so it never
+   reads by color alone. */
+.menu li.active {
+  background: var(--bg-surface);
+}
+
+.menu ul:focus-visible {
+  outline: none;
+}
+
+.menu ul:focus-visible li.active {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: -2px;
+}

@@ -1,0 +1,28 @@
+{
+  "name": "hushy",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hubertsangil/hushy.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/hubertsangil/hushy/issues"
+  },
+  "homepage": "https://github.com/hubertsangil/hushy#readme",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
