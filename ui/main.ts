@@ -11,10 +11,11 @@ import { hotkeyRows, hotkeyText, type HotkeyCommand, type HotkeyState } from "./
 import { field } from "./field";
 import { meter, type Reading } from "./meter";
 import { presetRows, type PresetCommand } from "./presets";
+import { setupView as setupGuide, type SetupState } from "./setup";
 import { describe, type StatusState } from "./status";
 
 /** Mirrors the engine's `State`. */
-interface State extends StatusState, HotkeyState {
+interface State extends StatusState, HotkeyState, SetupState {
   strength: number;
   gain_db: number;
   gain_on: boolean;
@@ -64,6 +65,7 @@ type Command =
   | PresetCommand
   | ClipCommand
   | HotkeyCommand
+  | { type: "listen_to_inputs"; value: boolean }
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -146,7 +148,7 @@ function render(state: State) {
   showSwitch(bypass, state.bypass, "Bypass", "Bypassed");
   setupCable.hidden = state.cable !== null;
   otherApps.hidden = !(state.default_mic && state.status === "running");
-  renderSetup(state);
+  setup.render(state);
   showClip(state);
 }
 
@@ -520,15 +522,37 @@ function showSubView(view: HTMLElement | null, name = "") {
   viewName.hidden = view === null;
   viewName.textContent = name;
   done.hidden = view === null;
-  if (view === setupView) $("#download").focus();
-  else if (view === settingsView) $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  if (from === setupView && view !== setupView) setup.close();
+  // Setup focuses its own step.
+  if (view === setupView) return;
+  if (view === settingsView) $<HTMLElement>("#preset-rows [aria-current] button").focus();
   else if (view === testView) $("#clip-main").focus();
   else if (from === settingsView) openSettings.focus();
   else if (from === testView) openTest.focus();
   else (setupCable.hidden ? mesh : setupCable).focus();
 }
 
-const showSetup = (open: boolean) => showSubView(open ? setupView : null, "Setup");
+/** Listening is asked for only when it changes, as it opens every microphone. */
+let listening = false;
+const setup = setupGuide(
+  setupView,
+  $<HTMLElement>("#mesh").querySelector("svg")!,
+  (id) => send({ type: "select_input", value: id }),
+  (on) => {
+    if (on !== listening) void send({ type: "listen_to_inputs", value: on });
+    listening = on;
+  },
+  () => showSubView(null),
+);
+
+/** The first start's guide, or with `cableOnly` the cable step alone. */
+function showSetup(cableOnly: boolean) {
+  if (!current) return;
+  showSubView(setupView, "Setup");
+  // The guide has Back and Continue in place of Done.
+  done.hidden = !cableOnly;
+  setup.open(current, cableOnly);
+}
 
 openSettings.addEventListener("click", () => {
   showSubView(settingsView, "Settings");
@@ -556,11 +580,6 @@ $("#import-preset").addEventListener("click", async () => render(await invoke<St
 $("#export-preset").addEventListener("click", async () => {
   if (current?.preset) render(await invoke<State>("export_preset", { id: current.preset }));
 });
-
-function renderSetup({ cable }: State) {
-  $("#cable-status").textContent = cable ? `${cable.name} is installed` : "VB-CABLE is not installed";
-  $("#cable-icon").innerHTML = cable ? `<path d="m3 8.5 3.5 3.5L13 5" />` : `<path d="m4 4 8 8M12 4l-8 8" />`;
-}
 
 setupCable.addEventListener("click", () => showSetup(true));
 done.addEventListener("click", () => {
@@ -591,4 +610,8 @@ document.addEventListener("contextmenu", (event) => event.preventDefault());
 void appWindow.listen<State>("state", (event) => {
   if (!sending) render(event.payload);
 });
-void invoke<State>("state").then(render);
+// A first start, with no microphone chosen yet, opens the guide.
+void invoke<State>("state").then((state) => {
+  render(state);
+  if (state.input === null) showSetup(false);
+});
