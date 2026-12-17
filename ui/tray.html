@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hushy</title>
+  </head>
+  <body>
+    <div class="popup" role="dialog" aria-label="Hushy">
+      <header class="popup-header">
+        <div class="brand">
+          <svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <circle cx="44" cy="128" r="30" /><circle cx="86" cy="200.75" r="30" /><circle cx="86" cy="55.25" r="30" />
+            <circle cx="128" cy="128" r="36" /><circle cx="170" cy="200.75" r="30" /><circle cx="170" cy="55.25" r="30" />
+            <circle cx="212" cy="128" r="30" />
+          </svg>
+          <span class="type-label">Hushy</span>
+        </div>
+        <span id="preset-name" class="type-caption"></span>
+      </header>
+      <button type="button" id="noise" class="noise-card" aria-pressed="false" aria-describedby="noise-detail">
+        <svg viewBox="0 0 256 256" aria-hidden="true">
+          <circle cx="28.0" cy="128.0" r="13.5"/><circle cx="53.0" cy="171.3" r="14.64"/><circle cx="78.0" cy="214.6" r="13.5"/>
+          <circle cx="53.0" cy="84.7" r="14.64"/><circle cx="78.0" cy="128.0" r="17.75"/><circle cx="103.0" cy="171.3" r="17.75"/>
+          <circle cx="128.0" cy="214.6" r="14.64"/><circle cx="78.0" cy="41.4" r="13.5"/><circle cx="103.0" cy="84.7" r="17.75"/>
+          <circle cx="128.0" cy="128.0" r="22.0"/><circle cx="153.0" cy="171.3" r="17.75"/><circle cx="178.0" cy="214.6" r="13.5"/>
+          <circle cx="128.0" cy="41.4" r="14.64"/><circle cx="153.0" cy="84.7" r="17.75"/><circle cx="178.0" cy="128.0" r="17.75"/>
+          <circle cx="203.0" cy="171.3" r="14.64"/><circle cx="178.0" cy="41.4" r="13.5"/><circle cx="203.0" cy="84.7" r="14.64"/>
+          <circle cx="228.0" cy="128.0" r="13.5"/>
+        </svg>
+        <span class="noise-words">
+          <span id="noise-title" class="type-subtitle"></span>
+          <span id="noise-detail" class="type-caption"></span>
+        </span>
+      </button>
+      <div class="popup-switches">
+        <button type="button" id="mute" class="button type-label" aria-pressed="false">Mute</button>
+        <button type="button" id="bypass" class="button type-label" aria-pressed="false">Bypass</button>
+      </div>
+      <div class="popup-level">
+        <span class="type-caption" aria-hidden="true">Input</span>
+        <div id="input-level"></div>
+      </div>
+      <h2 id="presets-heading" class="popup-caption type-caption">Presets</h2>
+      <ul id="presets" class="popup-presets" aria-labelledby="presets-heading"></ul>
+      <footer class="popup-footer">
+        <button type="button" id="open" class="type-label">Open Hushy</button>
+        <button type="button" id="quit" class="type-label">Quit</button>
+      </footer>
+    </div>
+    <script type="module" src="/tray.ts"></script>
+  </body>
+</html>

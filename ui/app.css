@@ -1296,6 +1296,25 @@ main {
   background: var(--bg-surface);
 }
 
+/* General: start with the computer over the output device. */
+.general {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.settings-hint {
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+}
+
 .presets {
   display: flex;
   flex: 1;

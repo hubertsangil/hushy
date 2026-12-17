@@ -197,7 +197,13 @@
       <main id="settings" class="sub-view settings" hidden>
         <section class="settings-column" aria-labelledby="general-heading">
           <h2 id="general-heading" class="type-title">General</h2>
-          <div class="panel">
+          <div class="panel general">
+            <div class="setting-row">
+              <span id="autostart-name" class="type-label">Start when the computer starts</span>
+              <button type="button" id="autostart" class="toggle" role="switch" aria-checked="false" aria-labelledby="autostart-name" aria-describedby="autostart-problem"></button>
+            </div>
+            <p id="autostart-problem" class="warning type-caption" aria-live="polite" hidden></p>
+            <p class="settings-hint type-body">Closing the window keeps the audio running.</p>
             <div id="output"></div>
           </div>
         </section>

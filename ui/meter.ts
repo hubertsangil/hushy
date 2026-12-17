@@ -86,3 +86,27 @@ export function meter(root: HTMLElement, name: string, idle: string, options: Me
     return { db: shown, clipping };
   };
 }
+
+/**
+ * A horizontal level bar, 8 high (tray popup), with the same scale and fall as
+ * the vertical meter. `track` gets the level inside it. The returned function
+ * shows a new reading, or `null` while no audio runs.
+ */
+export function levelBar(track: HTMLElement, label: string, idle: string) {
+  track.classList.add("level-bar");
+  track.setAttribute("role", "img");
+  track.innerHTML = `<div class="level-bar-fill"></div>`;
+  const fill = track.firstElementChild as HTMLElement;
+  let shown = FLOOR;
+  let updatedAt = 0;
+  let said = "";
+
+  return (reading: Reading | null) => {
+    const now = performance.now();
+    shown = reading ? Math.max(reading.db, shown - (FALL * (now - updatedAt)) / 1000) : FLOOR;
+    updatedAt = now;
+    fill.style.width = `${position(shown) * 100}%`;
+    const words = !reading ? idle : shown <= FLOOR ? "Silent" : `${Math.round(shown) || 0} dB`;
+    if (words !== said) track.setAttribute("aria-label", `${label}: ${(said = words)}`);
+  };
+}

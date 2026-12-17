@@ -19,4 +19,7 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --restore-microphone'
+  ; "Start when the computer starts", which main.rs registers under this name.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Hushy"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Hushy"
 !macroend
