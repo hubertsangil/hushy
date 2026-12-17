@@ -1296,6 +1296,54 @@ main {
   background: var(--bg-surface);
 }
 
+/* Hotkeys over General in the left column. */
+.settings-column:has(> .settings-section) {
+  gap: var(--space-6);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hotkeys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+#hotkey-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.keycap {
+  width: 156px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.keycap.recording {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.hotkeys .warning {
+  color: var(--text-primary);
+}
+
+/* "Ctrl+Alt+P for next", beside the preset in the Simple view. */
+.next-hint {
+  flex: none;
+  color: var(--text-secondary);
+}
+
 /* General: start with the computer over the output device. */
 .general {
   display: flex;

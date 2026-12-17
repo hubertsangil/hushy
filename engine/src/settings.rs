@@ -1,7 +1,7 @@
 //! What the engine remembers between runs, in the settings folder:
 //!
-//! - `settings.json`: the chosen devices, mute and the default microphones
-//!   Hushy replaced.
+//! - `settings.json`: the chosen devices, mute, the hotkeys and the default
+//!   microphones Hushy replaced.
 //! - `mics/<key>.json`: how the audio is tuned for one microphone, and the
 //!   preset it uses.
 //! - `presets.json`: the presets, see [`crate::presets`].
@@ -9,6 +9,7 @@
 //! Every file is written beside itself and then renamed over the old one, so a
 //! write that stops part way leaves the previous version intact.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -134,6 +135,11 @@ pub(crate) struct Settings {
     pub mute: bool,
     #[serde(default)]
     pub previous_mics: Option<DefaultMics>,
+    /// The keys of each hotkey, by action; an action missing here has its
+    /// default keys. Read leniently: an entry that is not keys is left out
+    /// rather than losing the rest of the file.
+    #[serde(default, deserialize_with = "lenient")]
+    pub hotkeys: BTreeMap<String, String>,
     /// The tuning while no microphone is chosen. The first microphone chosen
     /// that has no tuning of its own takes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -145,12 +151,27 @@ pub(crate) struct Settings {
 
 const FILE: &str = "settings.json";
 
+/// The entries whose value is text; anything else reads as nothing.
+fn lenient<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, String>, D::Error> {
+    let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+    let serde_json::Value::Object(entries) = value else {
+        return Ok(BTreeMap::new());
+    };
+    Ok(entries
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value.as_str()?.to_owned())))
+        .collect())
+}
+
 impl Settings {
     pub fn new(
         input: Option<Device>,
         output: Option<Device>,
         mute: bool,
         previous_mics: Option<DefaultMics>,
+        hotkeys: BTreeMap<String, String>,
         tuning: Option<(Option<String>, Tuning)>,
     ) -> Self {
         let (preset, tuning) = tuning.unzip();
@@ -160,6 +181,7 @@ impl Settings {
             output,
             mute,
             previous_mics,
+            hotkeys,
             tuning,
             preset: preset.flatten(),
         }

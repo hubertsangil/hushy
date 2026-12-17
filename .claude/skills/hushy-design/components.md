@@ -22,7 +22,7 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Dropdown | 240 × 40, radius 8, `--bg-raised`; caption label over label-type value at x 12; chevron right, `--text-secondary`. A missing device reads `! USB Microphone (missing)` |
 | Menu | 240 wide, radius 8, `--bg-raised`, caption heading; rows 232 × 34, radius 6, inset 4; highlighted row `--bg-surface`; check mark on the current item |
 | Value field | 132 × 20, radius 4, `--bg-raised`; caption name left (`--text-secondary`), value right |
-| Keycap | 156 × 32, radius 6, `--bg-raised`; recording: inverted with "Press new keys…". Unavailable key: `!` sentence under the list |
+| Keycap | 156 × 32, radius 6, `--bg-raised`; recording: inverted with "Press new keys…". Unavailable key: `!` sentence under the list. `ui/hotkeys.ts` |
 | Selectable row | radius 8 (preset, h 48) or 12 (microphone, 600 × 72); selected: `--bg-raised` plus 1 px `--border-strong`, and a filled radio or "In use"; unselected microphone row: `--bg-surface` |
 | Radio | circle 18, 1 px `--text-primary` ring; selected adds a 10 dot |
 

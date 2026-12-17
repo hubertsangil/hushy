@@ -1,4 +1,5 @@
 import type { Option } from "./dropdown";
+import { hotkeyText, type Hotkey } from "./hotkeys";
 
 /** The part of the engine's `State` that says how Hushy is doing. */
 export interface StatusState {
@@ -14,6 +15,8 @@ export interface StatusState {
   cable: Option | null;
   /** What the tray icon shows; the engine decides. */
   tray: "on" | "muted" | "bypass" | "error";
+  /** Named in the sentences while they work. */
+  hotkeys: Hotkey[];
 }
 
 /**
@@ -41,13 +44,16 @@ export function describe(state: StatusState, tooLoud: string | null = null): { t
     if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
     return dim(["Choose your devices", "Pick a microphone below and an output in Settings"]);
   }
+  const keys = (action: Parameters<typeof hotkeyText>[1]) => hotkeyText(state.hotkeys, action);
+  const [muteKeys, bypassKeys, noiseKeys] = [keys("mute"), keys("bypass"), keys("noise")];
   const [title, sentence] = state.mute
-    ? ["Microphone muted", "Apps hear silence. Click Muted to unmute"]
+    ? ["Microphone muted", `Apps hear silence. ${muteKeys ? `Press ${muteKeys}` : "Click Muted"} to unmute`]
     : state.bypass
-      ? ["Bypass on", "Apps hear your raw microphone. Click Bypassed to return"]
-      : noise
-        ? ["Noise cancelling on", "Click the mesh to turn it off"]
-        : ["Noise cancelling off", "Click the mesh to turn it on"];
+      ? ["Bypass on", `Apps hear your raw microphone. ${bypassKeys ? `Press ${bypassKeys}` : "Click Bypassed"} to return`]
+      : [
+          noise ? "Noise cancelling on" : "Noise cancelling off",
+          noiseKeys ? `Click the mesh or press ${noiseKeys}` : `Click the mesh to turn it ${noise ? "off" : "on"}`,
+        ];
   const trouble = warning ?? tooLoud;
   return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise && !state.mute && !state.bypass };
 }

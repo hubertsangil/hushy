@@ -8,6 +8,7 @@ import "./app.css";
 import "./tray.css";
 import type { Option } from "./dropdown";
 import { levelBar, type Reading } from "./meter";
+import { hotkeyText } from "./hotkeys";
 import { describe, type StatusState } from "./status";
 
 /** The part of the engine's `State` the popup shows. */
@@ -58,7 +59,8 @@ function render(state: State) {
   noise.setAttribute("aria-pressed", String(state.noise));
   noise.classList.toggle("on", state.noise);
   noiseTitle.textContent = state.noise ? "Noise cancelling on" : "Noise cancelling off";
-  noiseDetail.textContent = attention ?? (state.noise ? "Click to turn it off" : "Click to turn it on");
+  const keys = hotkeyText(state.hotkeys, "noise");
+  noiseDetail.textContent = attention ?? keys ?? (state.noise ? "Click to turn it off" : "Click to turn it on");
   noiseDetail.title = attention ?? "";
 
   showSwitch(mute, state.mute, "Mute", "Muted");

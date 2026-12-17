@@ -9,6 +9,7 @@ mod drift;
 mod eq;
 mod gate;
 mod guard;
+mod hotkeys;
 mod limiter;
 mod meters;
 mod noise;
@@ -24,6 +25,7 @@ pub use compressor::Compressor;
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 pub use eq::{Band, FilterType};
 pub use gate::Gate;
+pub use hotkeys::{Hotkey, HotkeyAction, Hotkeys};
 pub use limiter::Limiter;
 pub use meters::{Meter, Meters};
 pub use presets::Preset;
@@ -134,6 +136,18 @@ pub enum Command {
     SetClipProcessed(bool),
     /// Wipes the clip from memory.
     DeleteClip,
+    /// Gives a hotkey new keys, written as in `Ctrl+Alt+N`. Keys another
+    /// Hushy hotkey or another app holds are refused, and the old ones kept.
+    SetHotkey {
+        action: HotkeyAction,
+        keys: String,
+    },
+    /// While the user presses new keys for a hotkey, pressing the keys of any
+    /// Hushy hotkey gives them to this one rather than acting. `None` stops.
+    RecordHotkey(Option<HotkeyAction>),
+    /// Keys the system passed on, written as they were registered: acts on
+    /// the hotkey that has them.
+    PressHotkey(String),
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -222,6 +236,13 @@ pub struct State {
     pub clip_problem: Option<String>,
     /// What the tray icon shows.
     pub tray: TrayIcon,
+    /// In the order Settings lists them.
+    pub hotkeys: Vec<Hotkey>,
+    /// The hotkey whose new keys the user is pressing.
+    pub recording_hotkey: Option<HotkeyAction>,
+    /// Why the last keys chosen were refused, until the next hotkey command,
+    /// or else which hotkeys another app holds.
+    pub hotkey_problem: Option<String>,
 }
 
 /// The test clip, kept in memory only.
@@ -275,6 +296,12 @@ pub struct Engine {
     clip: Option<Arc<clip::Take>>,
     clip_processed: bool,
     player: Option<Player>,
+    /// The system's global hotkeys.
+    hotkeys: Box<dyn Hotkeys>,
+    /// Why the last keys chosen were refused.
+    hotkey_refusal: Option<String>,
+    /// Saved hotkeys of actions this version does not know, kept as they are.
+    unknown_hotkeys: std::collections::BTreeMap<String, String>,
 }
 
 impl Engine {
@@ -305,6 +332,9 @@ impl Engine {
             clip: None,
             clip_processed: true,
             player: None,
+            hotkeys: Box::new(hotkeys::NoHotkeys),
+            hotkey_refusal: None,
+            unknown_hotkeys: Default::default(),
         };
         let dir = engine.settings_dir.clone();
         let saved = Settings::load(&dir);
@@ -322,6 +352,8 @@ impl Engine {
         engine.state.output = saved.output;
         engine.previous_mics = saved.previous_mics;
         engine.state.mute = saved.mute;
+        engine.state.hotkeys = hotkeys::load(&saved.hotkeys);
+        engine.unknown_hotkeys = hotkeys::unknown(&saved.hotkeys);
         match Presets::load(&dir) {
             Loaded::Found(presets) => {
                 engine.presets = presets;
@@ -504,6 +536,12 @@ impl Engine {
                     player.playing.processed.store(on, Ordering::Relaxed);
                 }
             }
+            Command::SetHotkey { action, keys } => self.set_hotkey(action, &keys),
+            Command::RecordHotkey(action) => {
+                self.hotkey_refusal = None;
+                self.state.recording_hotkey = action;
+            }
+            Command::PressHotkey(keys) => self.press_hotkey(&keys),
             Command::DeleteClip => {
                 self.state.clip_problem = None;
                 self.delete_clip();
@@ -673,6 +711,10 @@ impl Engine {
         state.clip = self.clip_state();
         state.clip_processed = self.clip_processed;
         state.tray = tray_icon(&state);
+        state.hotkey_problem = self
+            .hotkey_refusal
+            .clone()
+            .or_else(|| hotkeys::unavailable(&state.hotkeys));
         state
     }
 
@@ -738,6 +780,7 @@ impl Engine {
             self.state.output.clone(),
             self.state.mute,
             self.previous_mics.clone(),
+            hotkeys::saved(&self.state.hotkeys, &self.unknown_hotkeys),
             tuning,
         )
     }
@@ -929,6 +972,84 @@ impl Engine {
                 self.state.warning = Some(reason);
             }
         }
+    }
+}
+
+/// Global hotkeys. The system's are asked for only from here, so the app calls
+/// the engine for hotkey commands where asking cannot wait on itself.
+impl Engine {
+    /// Hands over the system's hotkeys and asks it for every hotkey's keys.
+    /// Those another app holds are marked as not available.
+    pub fn use_hotkeys(&mut self, hotkeys: impl Hotkeys + 'static) {
+        for hotkey in self.state.hotkeys.iter().filter(|h| h.available) {
+            self.hotkeys.unregister(&hotkey.keys);
+        }
+        self.hotkeys = Box::new(hotkeys);
+        for hotkey in &mut self.state.hotkeys {
+            hotkey.available = self.hotkeys.register(&hotkey.keys).is_ok();
+        }
+    }
+
+    /// The old keys keep working until the new ones are taken.
+    fn set_hotkey(&mut self, action: HotkeyAction, keys: &str) {
+        self.state.recording_hotkey = None;
+        self.hotkey_refusal = None;
+        let keys = match hotkeys::normalize(keys) {
+            Ok(keys) => keys,
+            Err(problem) => {
+                self.hotkey_refusal = Some(problem);
+                return;
+            }
+        };
+        if let Some(problem) = hotkeys::refusal(&self.state.hotkeys, action, &keys) {
+            self.hotkey_refusal = Some(problem);
+            return;
+        }
+        let Some(index) = self.state.hotkeys.iter().position(|h| h.action == action) else {
+            return;
+        };
+        let old = self.state.hotkeys[index].clone();
+        if old.keys == keys && old.available {
+            return;
+        }
+        if self.hotkeys.register(&keys).is_err() {
+            self.hotkey_refusal = Some(hotkeys::held_by_another_app(&keys));
+            return;
+        }
+        if old.available && old.keys != keys {
+            self.hotkeys.unregister(&old.keys);
+        }
+        self.state.hotkeys[index] = Hotkey {
+            action,
+            keys,
+            available: true,
+        };
+        self.save_settings();
+    }
+
+    fn press_hotkey(&mut self, keys: &str) {
+        let Ok(keys) = hotkeys::normalize(keys) else {
+            return;
+        };
+        if let Some(action) = self.state.recording_hotkey {
+            self.set_hotkey(action, &keys);
+            return;
+        }
+        let pressed = self
+            .state
+            .hotkeys
+            .iter()
+            .find(|h| h.keys == keys && h.available);
+        let Some(action) = pressed.map(|h| h.action) else {
+            return;
+        };
+        let state = &self.state;
+        self.send(match action {
+            HotkeyAction::Noise => Command::SetNoise(!state.noise),
+            HotkeyAction::Mute => Command::SetMute(!state.mute),
+            HotkeyAction::NextPreset => Command::NextPreset,
+            HotkeyAction::Bypass => Command::SetBypass(!state.bypass),
+        });
     }
 }
 

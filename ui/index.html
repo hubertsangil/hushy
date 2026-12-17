@@ -74,6 +74,7 @@
         <div class="bottom-bar">
           <div id="input"></div>
           <div id="preset"></div>
+          <p id="next-hint" class="next-hint type-caption" hidden></p>
           <div class="switches">
             <button type="button" id="mute" class="button switch type-label" aria-pressed="false">
               <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -195,18 +196,27 @@
         <p class="clip-note type-caption">Plays on your speakers or headphones. The clip stays in memory and is deleted when Hushy quits.</p>
       </main>
       <main id="settings" class="sub-view settings" hidden>
-        <section class="settings-column" aria-labelledby="general-heading">
-          <h2 id="general-heading" class="type-title">General</h2>
-          <div class="panel general">
-            <div class="setting-row">
-              <span id="autostart-name" class="type-label">Start when the computer starts</span>
-              <button type="button" id="autostart" class="toggle" role="switch" aria-checked="false" aria-labelledby="autostart-name" aria-describedby="autostart-problem"></button>
+        <div class="settings-column">
+          <section class="settings-section" aria-labelledby="hotkeys-heading">
+            <h2 id="hotkeys-heading" class="type-title">Hotkeys</h2>
+            <div class="panel hotkeys">
+              <div id="hotkey-rows"></div>
+              <p id="hotkey-problem" class="warning type-caption" aria-live="polite" hidden></p>
             </div>
-            <p id="autostart-problem" class="warning type-caption" aria-live="polite" hidden></p>
-            <p class="settings-hint type-body">Closing the window keeps the audio running.</p>
-            <div id="output"></div>
-          </div>
-        </section>
+          </section>
+          <section class="settings-section" aria-labelledby="general-heading">
+            <h2 id="general-heading" class="type-title">General</h2>
+            <div class="panel general">
+              <div class="setting-row">
+                <span id="autostart-name" class="type-label">Start when the computer starts</span>
+                <button type="button" id="autostart" class="toggle" role="switch" aria-checked="false" aria-labelledby="autostart-name" aria-describedby="autostart-problem"></button>
+              </div>
+              <p id="autostart-problem" class="warning type-caption" aria-live="polite" hidden></p>
+              <p class="settings-hint type-body">Closing the window keeps the audio running.</p>
+              <div id="output"></div>
+            </div>
+          </section>
+        </div>
         <section class="settings-column presets-column" aria-labelledby="presets-heading">
           <h2 id="presets-heading" class="type-title">Presets</h2>
           <div class="panel presets">
