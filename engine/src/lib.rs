@@ -1,5 +1,6 @@
 //! The Hushy audio engine, driven through [`Engine::send`] and [`Engine::state`].
 
+mod controls;
 mod default_mic;
 mod devices;
 mod drift;
@@ -20,6 +21,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use controls::Controls;
 use meters::Levels;
 use settings::Settings;
 
@@ -30,6 +32,10 @@ pub enum Command {
     SelectOutput(String),
     /// Turns noise cancellation on or off without interrupting the audio.
     SetNoise(bool),
+    /// Sends silence instead of the microphone, whatever else is on.
+    SetMute(bool),
+    /// Sends the microphone unprocessed, keeping every setting.
+    SetBypass(bool),
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -56,6 +62,10 @@ pub struct State {
     pub warning: Option<String>,
     /// Whether noise cancellation is on.
     pub noise: bool,
+    /// Whether apps hear silence.
+    pub mute: bool,
+    /// Whether apps hear the unprocessed microphone, unless muted.
+    pub bypass: bool,
     /// The virtual cable that carries sound to other apps, if one is installed.
     pub cable: Option<Device>,
     /// Whether apps that use the default microphone are hearing Hushy.
@@ -67,8 +77,8 @@ pub struct Engine {
     state: State,
     streams: Vec<Box<dyn Stream>>,
     settings_dir: PathBuf,
-    /// Read by the running audio, so the switch needs no restart.
-    noise: Arc<AtomicBool>,
+    /// Read by the running audio, so the switches need no restart.
+    controls: Arc<Controls>,
     /// Written by the running audio.
     levels: Arc<Levels>,
     /// Set if processing the running audio panicked.
@@ -94,7 +104,7 @@ impl Engine {
             state: State::default(),
             streams: Vec::new(),
             settings_dir,
-            noise: Arc::default(),
+            controls: Arc::default(),
             levels: Arc::default(),
             panicked: Arc::default(),
             crashed: false,
@@ -104,7 +114,9 @@ impl Engine {
         engine.state.input = saved.input;
         engine.state.output = saved.output;
         engine.previous_mics = saved.previous_mics;
-        engine.set_noise(saved.noise);
+        engine.state.noise = saved.noise;
+        engine.state.mute = saved.mute;
+        engine.apply_switches();
         engine
     }
 
@@ -115,8 +127,20 @@ impl Engine {
             Command::SelectInput(id) => self.state.input = find(&self.state.inputs, &id),
             Command::SelectOutput(id) => self.state.output = find(&self.state.outputs, &id),
             Command::SetNoise(on) => {
-                self.set_noise(on);
+                self.state.noise = on;
+                self.apply_switches();
                 self.save();
+                return;
+            }
+            Command::SetMute(on) => {
+                self.state.mute = on;
+                self.apply_switches();
+                self.save();
+                return;
+            }
+            Command::SetBypass(on) => {
+                self.state.bypass = on;
+                self.apply_switches();
                 return;
             }
             // A cable installed since the last look has just become the output.
@@ -158,6 +182,7 @@ impl Engine {
             input: self.state.input.clone(),
             output: self.state.output.clone(),
             noise: self.state.noise,
+            mute: self.state.mute,
             previous_mics: self.previous_mics.clone(),
         }
     }
@@ -227,9 +252,17 @@ impl Engine {
         }
     }
 
-    fn set_noise(&mut self, on: bool) {
-        self.state.noise = on;
-        self.noise.store(on, Ordering::Relaxed);
+    /// Tells the running audio how the switches stand.
+    fn apply_switches(&self) {
+        let State {
+            noise,
+            mute,
+            bypass,
+            ..
+        } = self.state;
+        self.controls.noise.store(noise, Ordering::Relaxed);
+        self.controls.mute.store(mute, Ordering::Relaxed);
+        self.controls.bypass.store(bypass, Ordering::Relaxed);
     }
 
     /// Also makes the virtual cable the output while none is chosen.
@@ -301,7 +334,7 @@ impl Engine {
             self.devices.as_ref(),
             &input.id,
             &output.id,
-            self.noise.clone(),
+            self.controls.clone(),
             self.levels.clone(),
             self.panicked.clone(),
         ) {
@@ -339,12 +372,12 @@ fn open(
     devices: &dyn Devices,
     input: &str,
     output: &str,
-    noise: Arc<AtomicBool>,
+    controls: Arc<Controls>,
     levels: Arc<Levels>,
     panicked: Arc<AtomicBool>,
 ) -> Result<Vec<Box<dyn Stream>>, String> {
     let rate = devices.input_rate(input)?;
-    let (on_audio, fill) = pipe::pipe(rate, noise, levels);
+    let (on_audio, fill) = pipe::pipe(rate, controls, levels);
     let (on_audio, fill) = guard::guard(on_audio, fill, panicked);
     Ok(vec![
         devices.capture(input, on_audio)?,

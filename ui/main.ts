@@ -16,13 +16,15 @@ interface State {
   status: "idle" | "running" | "failed";
   warning: string | null;
   noise: boolean;
+  mute: boolean;
+  bypass: boolean;
   cable: Option | null;
   default_mic: boolean;
 }
 
 type Command =
   | { type: "select_input" | "select_output"; value: string }
-  | { type: "set_noise"; value: boolean }
+  | { type: "set_noise" | "set_mute" | "set_bypass"; value: boolean }
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -32,6 +34,8 @@ const detail = $("#detail");
 const mesh = $<HTMLButtonElement>("#mesh");
 const setupCable = $<HTMLButtonElement>("#setup-cable");
 const otherApps = $("#other-apps");
+const mute = $<HTMLButtonElement>("#mute");
+const bypass = $<HTMLButtonElement>("#bypass");
 let current: State | null = null;
 let clipping = false;
 
@@ -69,12 +73,16 @@ function describe(state: State): { text: [string, string]; lit: boolean } {
     if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
     return dim(["Choose your devices", "Pick a microphone and an output to start audio"]);
   }
-  const [title, sentence] = noise
-    ? ["Noise cancelling on", "Click the mesh to turn it off"]
-    : ["Noise cancelling off", "Click the mesh to turn it on"];
+  const [title, sentence] = state.mute
+    ? ["Microphone muted", "Apps hear silence. Click Muted to unmute"]
+    : state.bypass
+      ? ["Bypass on", "Apps hear your raw microphone. Click Bypassed to return"]
+      : noise
+        ? ["Noise cancelling on", "Click the mesh to turn it off"]
+        : ["Noise cancelling off", "Click the mesh to turn it on"];
   const tooLoud = clipping ? "Your microphone is too loud. Lower its level in your sound settings" : null;
   const trouble = warning ?? tooLoud;
-  return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise };
+  return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise && !state.mute && !state.bypass };
 }
 
 function render(state: State) {
@@ -86,10 +94,27 @@ function render(state: State) {
   detail.classList.toggle("warning", text[1].startsWith("!"));
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
+  mesh.classList.toggle("muted", state.mute);
+  showSwitch(mute, state.mute, "Mute", "Muted");
+  showSwitch(bypass, state.bypass, "Bypass", "Bypassed");
   setupCable.hidden = state.cable !== null;
   otherApps.hidden = !(state.default_mic && state.status === "running");
   renderSetup(state);
 }
+
+/** Says in words, not only by inversion, whether a switch is on. */
+function showSwitch(button: HTMLButtonElement, on: boolean, off: string, pressed: string) {
+  button.setAttribute("aria-pressed", String(on));
+  button.classList.toggle("primary", on);
+  button.querySelector("span")!.textContent = on ? pressed : off;
+}
+
+mute.addEventListener("click", () => {
+  if (current) void send({ type: "set_mute", value: !current.mute });
+});
+bypass.addEventListener("click", () => {
+  if (current) void send({ type: "set_bypass", value: !current.bypass });
+});
 
 mesh.addEventListener("click", () => {
   if (current) void send({ type: "set_noise", value: !current.noise });

@@ -2,9 +2,11 @@
 //! Microphones at other rates are converted to 48 kHz and back around it.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 
 use nnnoiseless::DenoiseState;
+
+use crate::controls::Controls;
 
 /// The only rate RNNoise works at.
 pub(crate) const RNNOISE_RATE: u32 = 48_000;
@@ -12,10 +14,10 @@ const FRAME: usize = DenoiseState::FRAME_SIZE;
 /// RNNoise expects samples on the 16-bit scale.
 const SCALE: f32 = 32_768.0;
 
-/// Cleans mono audio sample by sample. Reads its switch on every sample, so
-/// turning it on or off takes effect without reopening the devices.
+/// Cleans mono audio sample by sample. Reads its switches on every sample, so
+/// noise cancellation and bypass take effect without reopening the devices.
 pub(crate) struct NoiseFilter {
-    on: Arc<AtomicBool>,
+    controls: Arc<Controls>,
     was_on: bool,
     denoise: Box<DenoiseState<'static>>,
     /// Converts to 48 kHz and back; `None` when the microphone is already at 48 kHz.
@@ -25,7 +27,7 @@ pub(crate) struct NoiseFilter {
 }
 
 impl NoiseFilter {
-    pub fn new(rate: u32, on: Arc<AtomicBool>) -> Self {
+    pub fn new(rate: u32, controls: Arc<Controls>) -> Self {
         let convert = (rate != RNNOISE_RATE).then(|| {
             (
                 Resampler::new(rate, RNNOISE_RATE),
@@ -33,7 +35,7 @@ impl NoiseFilter {
             )
         });
         Self {
-            on,
+            controls,
             was_on: false,
             denoise: DenoiseState::new(),
             convert,
@@ -45,7 +47,8 @@ impl NoiseFilter {
     /// Takes one sample at the microphone's rate and hands `emit` whatever is
     /// ready, also at the microphone's rate. While on, audio comes out a frame at a time.
     pub fn push(&mut self, sample: f32, emit: &mut impl FnMut(f32)) {
-        let on = self.on.load(Ordering::Relaxed);
+        let on = self.controls.noise.load(Ordering::Relaxed)
+            && !self.controls.bypass.load(Ordering::Relaxed);
         if on != self.was_on {
             self.was_on = on;
             // A part frame from before the switch would play late.

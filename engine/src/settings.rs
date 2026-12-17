@@ -1,5 +1,5 @@
-//! What the engine remembers between runs: the chosen devices, the noise switch and
-//! the default microphones it replaced.
+//! What the engine remembers between runs: the chosen devices, the noise and mute
+//! switches and the default microphones it replaced.
 
 use std::path::Path;
 use std::{fs, io};
@@ -13,6 +13,9 @@ pub(crate) struct Settings {
     /// Noise cancellation, on unless the user turned it off.
     #[serde(default = "on")]
     pub noise: bool,
+    /// Remembered, so that a restart never puts a muted user live.
+    #[serde(default)]
+    pub mute: bool,
     #[serde(default)]
     pub previous_mics: Option<DefaultMics>,
 }
@@ -27,6 +30,7 @@ impl Default for Settings {
             input: None,
             output: None,
             noise: on(),
+            mute: false,
             previous_mics: None,
         }
     }
