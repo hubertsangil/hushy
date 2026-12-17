@@ -20,6 +20,10 @@
           <button type="button" id="show-simple" class="type-label" aria-pressed="true">Simple</button>
           <button type="button" id="show-advanced" class="type-label" aria-pressed="false">Advanced</button>
         </div>
+        <div id="settings-pages" class="segmented" role="group" aria-label="Settings page" hidden>
+          <button type="button" id="show-general" class="type-label" aria-pressed="true">General</button>
+          <button type="button" id="show-appearance" class="type-label" aria-pressed="false">Appearance</button>
+        </div>
         <div class="window-buttons">
           <button type="button" id="done" class="button title-button type-label" hidden>Done</button>
           <button type="button" id="open-test" class="icon-button" aria-label="Test clip">
@@ -224,40 +228,88 @@
         <p class="clip-note type-caption">Plays on your speakers or headphones. The clip stays in memory and is deleted when Hushy quits.</p>
       </main>
       <main id="settings" class="sub-view settings" hidden>
-        <div class="settings-column">
-          <section class="settings-section" aria-labelledby="hotkeys-heading">
-            <h2 id="hotkeys-heading" class="type-title">Hotkeys</h2>
-            <div class="panel hotkeys">
-              <div id="hotkey-rows"></div>
-              <p id="hotkey-problem" class="warning type-caption" aria-live="polite" hidden></p>
-            </div>
-          </section>
-          <section class="settings-section" aria-labelledby="general-heading">
-            <h2 id="general-heading" class="type-title">General</h2>
-            <div class="panel general">
-              <div class="setting-row">
-                <span id="autostart-name" class="type-label">Start when the computer starts</span>
-                <button type="button" id="autostart" class="toggle" role="switch" aria-checked="false" aria-labelledby="autostart-name" aria-describedby="autostart-problem"></button>
+        <div id="settings-general" class="settings-page">
+          <div class="settings-column">
+            <section class="settings-section" aria-labelledby="hotkeys-heading">
+              <h2 id="hotkeys-heading" class="type-title">Hotkeys</h2>
+              <div class="panel hotkeys">
+                <div id="hotkey-rows"></div>
+                <p id="hotkey-problem" class="warning type-caption" aria-live="polite" hidden></p>
               </div>
-              <p id="autostart-problem" class="warning type-caption" aria-live="polite" hidden></p>
-              <p class="settings-hint type-body">Closing the window keeps the audio running.</p>
-              <div id="output"></div>
+            </section>
+            <section class="settings-section" aria-labelledby="general-heading">
+              <h2 id="general-heading" class="type-title">General</h2>
+              <div class="panel general">
+                <div class="setting-row">
+                  <span id="autostart-name" class="type-label">Start when the computer starts</span>
+                  <button type="button" id="autostart" class="toggle" role="switch" aria-checked="false" aria-labelledby="autostart-name" aria-describedby="autostart-problem"></button>
+                </div>
+                <p id="autostart-problem" class="warning type-caption" aria-live="polite" hidden></p>
+                <p class="settings-hint type-body">Closing the window keeps the audio running.</p>
+                <div id="output"></div>
+              </div>
+            </section>
+          </div>
+          <section class="settings-column presets-column" aria-labelledby="presets-heading">
+            <h2 id="presets-heading" class="type-title">Presets</h2>
+            <div class="panel presets">
+              <ul id="preset-rows" aria-label="Presets"></ul>
+              <div class="preset-buttons">
+                <button type="button" id="new-preset" class="button primary type-label">New preset</button>
+                <button type="button" id="import-preset" class="button type-label">Import</button>
+                <button type="button" id="export-preset" class="button type-label">Export</button>
+              </div>
             </div>
+            <p id="preset-problem" class="settings-note warning type-caption" aria-live="polite" hidden></p>
+            <p class="settings-note type-caption">Settings are saved for each microphone.</p>
           </section>
         </div>
-        <section class="settings-column presets-column" aria-labelledby="presets-heading">
-          <h2 id="presets-heading" class="type-title">Presets</h2>
-          <div class="panel presets">
-            <ul id="preset-rows" aria-label="Presets"></ul>
-            <div class="preset-buttons">
-              <button type="button" id="new-preset" class="button primary type-label">New preset</button>
-              <button type="button" id="import-preset" class="button type-label">Import</button>
-              <button type="button" id="export-preset" class="button type-label">Export</button>
+        <div id="settings-appearance" class="settings-page appearance" hidden>
+          <section class="settings-section" aria-labelledby="theme-heading">
+            <h2 id="theme-heading" class="type-title">Theme</h2>
+            <div class="panel theme-panel">
+              <div class="theme-tiles" role="radiogroup" aria-labelledby="theme-heading" aria-describedby="theme-note"></div>
+              <p id="theme-note" class="settings-hint type-caption">Dark is the default. System follows your computer.</p>
             </div>
-          </div>
-          <p id="preset-problem" class="settings-note warning type-caption" aria-live="polite" hidden></p>
-          <p class="settings-note type-caption">Settings are saved for each microphone.</p>
-        </section>
+          </section>
+          <section class="settings-section" aria-labelledby="accessibility-heading">
+            <h2 id="accessibility-heading" class="type-title">Accessibility</h2>
+            <div class="panel accessibility">
+              <div class="access-option">
+                <div class="setting-row">
+                  <span id="high-contrast-name" class="type-label">High contrast</span>
+                  <button type="button" id="high-contrast" class="toggle" role="switch" aria-checked="false" aria-labelledby="high-contrast-name" aria-describedby="high-contrast-note"></button>
+                </div>
+                <p id="high-contrast-note" class="settings-hint type-caption">Brighter secondary text and outlines on controls.</p>
+              </div>
+              <div class="access-option">
+                <div class="setting-row">
+                  <span id="reduce-motion-name" class="type-label">Reduce motion</span>
+                  <button type="button" id="reduce-motion" class="toggle" role="switch" aria-checked="false" aria-labelledby="reduce-motion-name" aria-describedby="reduce-motion-note"></button>
+                </div>
+                <p id="reduce-motion-note" class="settings-hint type-caption">The mic mesh stays still. Meters still show level.</p>
+              </div>
+            </div>
+          </section>
+          <section class="settings-section" aria-labelledby="keyboard-heading">
+            <h2 id="keyboard-heading" class="type-title">Keyboard</h2>
+            <dl class="panel keyboard">
+              <div class="setting-row"><dt class="type-body">Move between controls</dt><dd class="keycap type-label">Tab</dd></div>
+              <div class="setting-row"><dt class="type-body">Change a value</dt><dd class="keycap type-label">Arrow keys</dd></div>
+              <div class="setting-row"><dt class="type-body">Larger steps</dt><dd class="keycap type-label">Page Up / Down</dd></div>
+              <div class="setting-row"><dt class="type-body">Reset a value</dt><dd class="keycap type-label">Delete</dd></div>
+              <div class="setting-row"><dt class="type-body">Close or cancel</dt><dd class="keycap type-label">Esc</dd></div>
+            </dl>
+          </section>
+          <section class="settings-section" aria-labelledby="always-heading">
+            <h2 id="always-heading" class="type-title">Always on</h2>
+            <ul class="panel always-on">
+              <li class="type-body">✓ Every state has a word or shape, not only a color.</li>
+              <li class="type-body">✓ Text contrast is at least 4.5:1 in both themes.</li>
+              <li class="type-body">✓ Every control works with the keyboard.</li>
+            </ul>
+          </section>
+        </div>
       </main>
       <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-question" aria-describedby="delete-consequence">
         <form method="dialog">

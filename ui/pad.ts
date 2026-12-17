@@ -179,6 +179,11 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
       ArrowRight: () => set(tone + step, room),
       ArrowUp: () => set(tone, room + step),
       ArrowDown: () => set(tone, room - step),
+      // Larger steps: a quarter of the way across or up.
+      PageUp: () => set(tone, room + 25),
+      PageDown: () => set(tone, room - 25),
+      Home: () => set(tone - 50, room),
+      End: () => set(tone + 50, room),
       Delete: () => set(0, 0),
     };
     if (!(event.key in keys)) return;

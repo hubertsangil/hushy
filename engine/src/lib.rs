@@ -1,5 +1,6 @@
 //! The Hushy audio engine, driven through [`Engine::send`] and [`Engine::state`].
 
+mod appearance;
 mod clip;
 mod compressor;
 mod controls;
@@ -21,6 +22,7 @@ mod system;
 #[cfg(windows)]
 mod windows_mics;
 
+pub use appearance::{Appearance, Theme};
 pub use compressor::Compressor;
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 pub use eq::{Band, FilterType};
@@ -151,6 +153,11 @@ pub enum Command {
     /// While true, every microphone but the cable is listened to, so that
     /// [`Engine::input_levels`] shows which one the user talks into.
     ListenToInputs(bool),
+    /// How the window and the tray popup look. Remembered, the same for
+    /// every microphone, and never touching the sound.
+    SetTheme(Theme),
+    SetHighContrast(bool),
+    SetReduceMotion(bool),
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -251,6 +258,8 @@ pub struct State {
     /// Whether Equalizer APO is installed, which the user must turn off for
     /// the microphone.
     pub equalizer_apo: bool,
+    /// How the window and the tray popup look.
+    pub appearance: Appearance,
 }
 
 /// The test clip, kept in memory only.
@@ -380,6 +389,7 @@ impl Engine {
         engine.state.output = saved.output;
         engine.previous_mics = saved.previous_mics;
         engine.state.mute = saved.mute;
+        engine.state.appearance = saved.appearance;
         engine.state.hotkeys = hotkeys::load(&saved.hotkeys);
         engine.unknown_hotkeys = hotkeys::unknown(&saved.hotkeys);
         match Presets::load(&dir) {
@@ -577,6 +587,9 @@ impl Engine {
                 self.state.recording_hotkey = action;
             }
             Command::PressHotkey(keys) => self.press_hotkey(&keys),
+            Command::SetTheme(theme) => self.look(|look| look.theme = theme),
+            Command::SetHighContrast(on) => self.look(|look| look.high_contrast = on),
+            Command::SetReduceMotion(on) => self.look(|look| look.reduce_motion = on),
             Command::DeleteClip => {
                 self.state.clip_problem = None;
                 self.delete_clip();
@@ -714,6 +727,15 @@ impl Engine {
         }
     }
 
+    /// Changes how the windows look, which only the settings file keeps.
+    fn look(&mut self, change: impl FnOnce(&mut Appearance)) {
+        let before = self.state.appearance;
+        change(&mut self.state.appearance);
+        if self.state.appearance != before {
+            self.save_settings();
+        }
+    }
+
     fn tune_gate(&mut self, change: impl FnOnce(&mut Gate)) {
         self.tune(|state| {
             change(&mut state.gate);
@@ -819,6 +841,7 @@ impl Engine {
             self.previous_mics.clone(),
             hotkeys::saved(&self.state.hotkeys, &self.unknown_hotkeys),
             tuning,
+            self.state.appearance,
         )
     }
 

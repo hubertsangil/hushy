@@ -60,6 +60,8 @@ A loud voice with high gain can clip at full warm or bright. Turn on the limiter
 | --- | --- |
 | Click or drag on the pad | Moves the square; Shift moves a fifth as far |
 | Arrow keys | 5 steps; 1 with Shift |
+| Page Up, Page Down | Room 25 steps |
+| Home, End | Tone 50 steps warmer, brighter |
 | Double-click, Delete | Back to Neutral |
 | Hold to compare (pointer or Space) | Pad and bands off while held |
 | Reset | Tone and Room to 0; the bands keep their values |

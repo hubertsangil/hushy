@@ -1,11 +1,14 @@
 // The tray popup: a client of the engine like the window, with no audio or
 // settings logic of its own. It closes when it loses the focus.
+// First, so the browser preview has its stand-in engine before anything asks it.
+import "./dev-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
 import "./tray.css";
+import { applyAppearance, type Appearance } from "./appearance";
 import type { Option } from "./dropdown";
 import { levelBar, type Reading } from "./meter";
 import { hotkeyText } from "./hotkeys";
@@ -15,6 +18,7 @@ import { describe, type StatusState } from "./status";
 interface State extends StatusState {
   presets: Option[];
   preset: string | null;
+  appearance: Appearance;
 }
 
 type Command =
@@ -48,6 +52,8 @@ const CHECK = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d=
 
 function render(state: State) {
   current = state;
+  // The theme of the window, also in the popup.
+  applyAppearance(state.appearance);
   const preset = state.presets.find((p) => p.id === state.preset);
   presetName.textContent = preset ? `${preset.name} preset` : "";
 

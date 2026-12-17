@@ -16,7 +16,8 @@ export interface FieldOptions {
 
 /**
  * A value field with its name on the left, built inside `root`. Click it to type
- * a number, scroll over it, use Up and Down, or double-click to restore the
+ * a number, scroll over it, or use Up and Down, and Page Up and Down for larger
+ * steps. Double-click, or Delete with the whole value selected, restores the
  * default. The returned function shows the engine's value.
  */
 export function field(root: HTMLElement, options: FieldOptions) {
@@ -46,6 +47,7 @@ export function field(root: HTMLElement, options: FieldOptions) {
     else draw();
   }
 
+  const wholeSelected = () => input.selectionStart === 0 && input.selectionEnd === input.value.length;
   input.addEventListener("focus", () => input.select());
   input.addEventListener("blur", apply);
   input.addEventListener("dblclick", () => {
@@ -61,6 +63,11 @@ export function field(root: HTMLElement, options: FieldOptions) {
     const by = event.shiftKey ? fine : step;
     if (event.key === "ArrowUp") set(value + by);
     else if (event.key === "ArrowDown") set(value - by);
+    else if (event.key === "PageUp") set(value + step * 10);
+    else if (event.key === "PageDown") set(value - step * 10);
+    // With the whole value selected, as it is on focus, Delete restores the
+    // default rather than leaving the field empty.
+    else if (event.key === "Delete" && wholeSelected()) set(initial);
     else if (event.key === "Enter") apply();
     else if (event.key === "Escape") draw();
     else return;

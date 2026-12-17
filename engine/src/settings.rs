@@ -1,7 +1,7 @@
 //! What the engine remembers between runs, in the settings folder:
 //!
-//! - `settings.json`: the chosen devices, mute, the hotkeys and the default
-//!   microphones Hushy replaced.
+//! - `settings.json`: the chosen devices, mute, the hotkeys, the default
+//!   microphones Hushy replaced, and how the window looks.
 //! - `mics/<key>.json`: how the audio is tuned for one microphone, and the
 //!   preset it uses.
 //! - `presets.json`: the presets, see [`crate::presets`].
@@ -16,7 +16,7 @@ use std::{fs, io};
 use serde::Serialize;
 
 use crate::eq::{BANDS, default_bands};
-use crate::{Band, Compressor, DefaultMics, Device, FilterType, Gate, Limiter};
+use crate::{Appearance, Band, Compressor, DefaultMics, Device, FilterType, Gate, Limiter};
 
 /// How the audio is tuned: everything a microphone remembers.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -147,6 +147,9 @@ pub(crate) struct Settings {
     /// The preset that tuning belongs to, kept with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
+    /// Missing from files of earlier versions, which then read as the defaults.
+    #[serde(flatten)]
+    pub appearance: Appearance,
 }
 
 const FILE: &str = "settings.json";
@@ -173,6 +176,7 @@ impl Settings {
         previous_mics: Option<DefaultMics>,
         hotkeys: BTreeMap<String, String>,
         tuning: Option<(Option<String>, Tuning)>,
+        appearance: Appearance,
     ) -> Self {
         let (preset, tuning) = tuning.unzip();
         Self {
@@ -184,6 +188,7 @@ impl Settings {
             hotkeys,
             tuning,
             preset: preset.flatten(),
+            appearance,
         }
     }
 
