@@ -71,7 +71,14 @@ pub(crate) fn pipe(
             }
             drift.reset();
         }
-        primed |= consumer.slots() >= frames + cushion;
+        if !primed && consumer.slots() >= frames + cushion {
+            // What queued up while waiting would stay as delay: start from the newest.
+            let excess = consumer.slots() - frames - cushion;
+            if let Ok(chunk) = consumer.read_chunk(excess) {
+                chunk.commit_all();
+            }
+            primed = true;
+        }
         let step = if primed {
             drift.step(consumer.slots(), frames)
         } else {
