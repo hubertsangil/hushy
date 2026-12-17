@@ -67,6 +67,8 @@ Choices so far:
 - Until the hotkey exists, the mesh sentence reads "Click the mesh to turn it off" / "… on", without "or press Ctrl+Alt+N".
 - "Set up cable" opens the cable step of Setup on its own, without the step marks, Back or Continue; Done returns. Once the cable is found, its card reads "✓ <cable> is installed".
 - The mic mesh has no hover state.
+- Until the hotkeys exist, the muted and bypass sentences read "Apps hear silence. Click Muted to unmute" and "… Click Bypassed to return".
+- Mute fades over 5 ms and is remembered across restarts, so a muted user never goes live by starting Hushy. Bypass starts off.
 - A level bar rises at once and falls 30 dB a second; "Clipping" stays 2 s after the last clipped sample. The mesh dots run from 45% opacity at -60 dB to full at -18 dB.
 - Until the gain fader exists, the clipping sentence reads "! Your microphone is too loud. Lower its level in your sound settings", not "… Lower the gain".
 - While Hushy is the default microphone, a caption under the mesh sentence reads "Apps using another microphone? Choose CABLE Output in them".

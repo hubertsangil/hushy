@@ -43,6 +43,9 @@
               <circle cx="213.0" cy="157.44" r="7.9"/><circle cx="179.0" cy="39.67" r="6.82"/><circle cx="196.0" cy="69.11" r="7.9"/><circle cx="213.0" cy="98.56" r="7.9"/>
               <circle cx="230.0" cy="128.0" r="6.82"/>
             </svg>
+            <svg class="slash" viewBox="0 0 300 300" aria-hidden="true">
+              <path class="slash-halo" d="M57 243 243 57"/><path d="M57 243 243 57"/>
+            </svg>
           </button>
           <div class="status" aria-live="polite">
             <h1 id="headline" class="type-headline"></h1>
@@ -54,6 +57,21 @@
         <div class="bottom-bar">
           <div id="input"></div>
           <div id="output"></div>
+          <div class="switches">
+            <button type="button" id="mute" class="button switch type-label" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="6" y="1.5" width="4" height="8.5" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/>
+                <path class="mic-off" d="m2.5 2 11 12"/>
+              </svg>
+              <span>Mute</span>
+            </button>
+            <button type="button" id="bypass" class="button switch type-label" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 12h2c4 0 4-8 8-8h2M11.5 1.5 14 4l-2.5 2.5"/>
+              </svg>
+              <span>Bypass</span>
+            </button>
+          </div>
         </div>
       </main>
       <main id="setup" class="sub-view" hidden>

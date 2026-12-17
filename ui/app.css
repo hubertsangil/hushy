@@ -251,9 +251,30 @@ main {
 }
 
 .mesh svg {
+  grid-area: 1 / 1;
   width: 269px;
   height: 269px;
   fill: currentColor;
+}
+
+/* Across the dots while muted. */
+.mesh .slash {
+  display: none;
+  width: 300px;
+  height: 300px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.mesh.muted .slash {
+  display: block;
+}
+
+.slash .slash-halo {
+  stroke: var(--bg-surface);
+  stroke-width: 20;
 }
 
 /* Set from the input level while the mesh is lit. */
@@ -367,6 +388,23 @@ main {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
+}
+
+.switches {
+  display: flex;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+/* Fixed, so that the longer label moves nothing. */
+.switch {
+  gap: 10px;
+  width: 112px;
+  padding: 0;
+}
+
+.switch:not(.primary) .mic-off {
+  display: none;
 }
 
 .dropdown {
