@@ -126,13 +126,114 @@ main {
   margin-right: var(--space-2);
 }
 
-/* The Simple view: the mic mesh, which toggles noise cancellation, over its status. */
+/* The Simple view: the mic mesh, which toggles noise cancellation, over its
+   status, between the input and output meters. */
+#simple {
+  position: relative;
+  padding-top: 74px;
+}
+
+.meter {
+  position: absolute;
+  top: 58px;
+  width: 64px;
+  height: 335px;
+  text-align: center;
+}
+
+#input-meter {
+  left: 52px;
+}
+
+#output-meter {
+  right: 52px;
+}
+
+.meter-name {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.meter-track {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  width: 8px;
+  height: 284px;
+  border-radius: var(--radius-sm);
+  background: var(--meter-track);
+}
+
+.meter-level,
+.meter-peak {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: var(--meter-fill);
+}
+
+.meter-level {
+  border-radius: var(--radius-sm);
+}
+
+.meter-peak {
+  height: 2px;
+}
+
+.meter-scale {
+  position: absolute;
+  top: 24px;
+  left: 48px;
+  height: 284px;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.meter-scale span {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+}
+
+.meter-scale span:nth-child(1) {
+  top: 0;
+}
+
+.meter-scale span:nth-child(2) {
+  top: 136px;
+}
+
+.meter-scale span:nth-child(3) {
+  top: 270px;
+}
+
+.meter-reading {
+  position: absolute;
+  top: 318px;
+  left: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-box {
+  position: absolute;
+  top: -36px;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
 .hero {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
 }
 
 .mesh {
@@ -155,12 +256,17 @@ main {
   fill: currentColor;
 }
 
+/* Set from the input level while the mesh is lit. */
+.mesh.lit svg {
+  opacity: var(--mesh-glow, 1);
+}
+
 .status {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  height: 112px; /* holds the cable button, so the mesh never moves */
+  gap: 6px;
+  height: 100px; /* holds the cable button, so the mesh never moves */
   margin-top: 22px;
   text-align: center;
 }
@@ -170,7 +276,12 @@ main {
   color: var(--text-secondary);
 }
 
+.status p.warning {
+  color: var(--text-primary);
+}
+
 .status .button {
+  margin-top: -6px;
   width: 120px;
   padding: 0;
 }

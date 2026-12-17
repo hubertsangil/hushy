@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use hushy_engine::{Command, Devices, Engine, State, SystemDevices};
+use hushy_engine::{Command, Devices, Engine, Meters, State, SystemDevices};
 use tauri::{Manager, RunEvent};
 
 #[tauri::command]
@@ -18,6 +18,12 @@ fn send(engine: tauri::State<Mutex<Engine>>, command: Command) -> State {
     let mut engine = engine.lock().unwrap();
     engine.send(command);
     engine.state()
+}
+
+/// Asked for 30 times a second by the window.
+#[tauri::command]
+fn meters(engine: tauri::State<Mutex<Engine>>) -> Meters {
+    engine.lock().unwrap().meters()
 }
 
 /// Opens the virtual cable's download page in the browser. Hushy itself
@@ -78,7 +84,12 @@ fn main() {
             app.manage(Mutex::new(engine));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, send, open_cable_download])
+        .invoke_handler(tauri::generate_handler![
+            state,
+            send,
+            meters,
+            open_cable_download
+        ])
         .build(tauri::generate_context!())
         .expect("could not start Hushy")
         .run(|app, event| {

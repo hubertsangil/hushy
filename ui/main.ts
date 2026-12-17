@@ -4,6 +4,7 @@ import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
 import { dropdown, type Option } from "./dropdown";
+import { meter, type Reading } from "./meter";
 
 /** Mirrors the engine's `State`. */
 interface State {
@@ -31,6 +32,7 @@ const mesh = $<HTMLButtonElement>("#mesh");
 const setupCable = $<HTMLButtonElement>("#setup-cable");
 const otherApps = $("#other-apps");
 let current: State | null = null;
+let clipping = false;
 
 async function send(command: Command) {
   render(await invoke<State>("send", { command }));
@@ -69,7 +71,9 @@ function describe(state: State): { text: [string, string]; lit: boolean } {
   const [title, sentence] = noise
     ? ["Noise cancelling on", "Click the mesh to turn it off"]
     : ["Noise cancelling off", "Click the mesh to turn it on"];
-  return { text: [title, warning ? `! ${warning}` : sentence], lit: noise };
+  const tooLoud = clipping ? "Your microphone is too loud. Lower its level in your sound settings" : null;
+  const trouble = warning ?? tooLoud;
+  return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise };
 }
 
 function render(state: State) {
@@ -78,6 +82,7 @@ function render(state: State) {
   showOutput({ options: state.outputs, selected: state.output });
   const { text, lit } = describe(state);
   [headline.textContent, detail.textContent] = text;
+  detail.classList.toggle("warning", text[1].startsWith("!"));
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
   setupCable.hidden = state.cable !== null;
@@ -88,6 +93,34 @@ function render(state: State) {
 mesh.addEventListener("click", () => {
   if (current) void send({ type: "set_noise", value: !current.noise });
 });
+
+// The level meters.
+
+const showInputLevel = meter($("#input-meter"), "Input", "No input", true);
+const showOutputLevel = meter($("#output-meter"), "Output", "Silent", false);
+let reading = false;
+
+async function updateMeters() {
+  if (reading || document.hidden || !current) return;
+  reading = true;
+  try {
+    const meters = await invoke<{ input: Reading; output: Reading }>("meters");
+    const running = current.status === "running";
+    const input = showInputLevel(running ? meters.input : null);
+    showOutputLevel(running ? meters.output : null);
+    // The mesh follows the voice: dim in silence, full from -18 dB up.
+    const glow = Math.min(1, Math.max(0, (input.db + 60) / 42));
+    mesh.style.setProperty("--mesh-glow", String(0.45 + 0.55 * glow));
+    if (input.clipping !== clipping) {
+      clipping = input.clipping;
+      render(current);
+    }
+  } finally {
+    reading = false;
+  }
+}
+
+setInterval(() => void updateMeters(), 1000 / 30);
 
 // The cable setup view.
 
