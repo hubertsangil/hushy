@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
+import { clipView, type Clip, type ClipCommand } from "./clip";
 import { dropdown, type Option } from "./dropdown";
 import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
@@ -44,6 +45,9 @@ interface State {
   presets: Option[];
   preset: string | null;
   preset_problem: string | null;
+  clip: Clip | null;
+  clip_processed: boolean;
+  clip_problem: string | null;
 }
 
 type Command =
@@ -67,6 +71,7 @@ type Command =
     }
   | EqCommand
   | PresetCommand
+  | ClipCommand
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -117,6 +122,7 @@ const showOutput = dropdown($("#output"), "Output device", refresh, (id) =>
 const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
   void send({ type: "select_preset", value: id }),
 );
+const showClip = clipView($("#test"), (command) => void send(command));
 const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
   void send(command),
 );
@@ -176,6 +182,7 @@ function render(state: State) {
   setupCable.hidden = state.cable !== null;
   otherApps.hidden = !(state.default_mic && state.status === "running");
   renderSetup(state);
+  showClip(state);
 }
 
 /** Says in words, not only by inversion, whether a switch is on. */
@@ -494,6 +501,8 @@ const simpleView = $("#simple");
 const advancedView = $("#advanced");
 const setupView = $("#setup");
 const settingsView = $("#settings");
+const testView = $("#test");
+const openTest = $<HTMLButtonElement>("#open-test");
 const views = $("#views");
 const viewName = $("#view-name");
 const done = $<HTMLButtonElement>("#done");
@@ -539,20 +548,25 @@ function showSubView(view: HTMLElement | null, name = "") {
   advancedView.hidden = view !== null || !advanced;
   setupView.hidden = view !== setupView;
   settingsView.hidden = view !== settingsView;
+  testView.hidden = view !== testView;
   views.hidden = view !== null;
   openSettings.hidden = view !== null;
+  openTest.hidden = view !== null;
   viewName.hidden = view === null;
   viewName.textContent = name;
   done.hidden = view === null;
   if (view === setupView) $("#download").focus();
   else if (view === settingsView) $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  else if (view === testView) $("#clip-main").focus();
   else if (from === settingsView) openSettings.focus();
+  else if (from === testView) openTest.focus();
   else (setupCable.hidden ? mesh : setupCable).focus();
 }
 
 const showSetup = (open: boolean) => showSubView(open ? setupView : null, "Setup");
 
 openSettings.addEventListener("click", () => showSubView(settingsView, "Settings"));
+openTest.addEventListener("click", () => showSubView(testView, "Test"));
 $("#new-preset").addEventListener("click", () => void send({ type: "create_preset" }));
 $("#import-preset").addEventListener("click", async () => render(await invoke<State>("import_preset")));
 $("#export-preset").addEventListener("click", async () => {
@@ -565,7 +579,20 @@ function renderSetup({ cable }: State) {
 }
 
 setupCable.addEventListener("click", () => showSetup(true));
-done.addEventListener("click", () => showSubView(null));
+done.addEventListener("click", () => {
+  // Leaving the Test view ends a recording or playback; the clip stays.
+  const clip = current?.clip;
+  if (subView === testView && (clip?.recording || clip?.playing)) void send({ type: "stop_clip" });
+  showSubView(null);
+});
+
+/** While the clip records or plays, its time and waveform move on their own. */
+setInterval(async () => {
+  const clip = current?.clip;
+  if (sending || document.hidden || !(clip?.recording || clip?.playing)) return;
+  const state = await invoke<State>("state");
+  if (!sending) render(state);
+}, 50);
 $("#download").addEventListener("click", () => void invoke("open_cable_download"));
 $("#check").addEventListener("click", () => void refresh());
 

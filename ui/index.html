@@ -22,6 +22,12 @@
         </div>
         <div class="window-buttons">
           <button type="button" id="done" class="button title-button type-label" hidden>Done</button>
+          <button type="button" id="open-test" class="icon-button" aria-label="Test clip">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" />
+              <rect x="2" y="9.5" width="3" height="4.5" rx="1" /><rect x="11" y="9.5" width="3" height="4.5" rx="1" />
+            </svg>
+          </button>
           <button type="button" id="open-settings" class="icon-button" aria-label="Settings">
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
               <circle cx="8" cy="8" r="2.5" />
@@ -160,6 +166,33 @@
           </div>
         </section>
         <p class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com). On macOS, this step uses BlackHole.</p>
+      </main>
+      <main id="test" class="sub-view test" hidden>
+        <div class="test-heading">
+          <h1 class="type-headline">Hear yourself</h1>
+          <p class="clip-sentence type-body" aria-live="polite"></p>
+        </div>
+        <section class="waveform" aria-label="Clip">
+          <div class="waveform-area" aria-hidden="true">
+            <div class="waveform-bars"></div>
+            <div class="playhead" hidden></div>
+          </div>
+          <p class="waveform-times type-caption">
+            <span class="clip-at" aria-label="Position"></span><span class="clip-length" aria-label="Length"></span>
+          </p>
+        </section>
+        <div class="segmented clip-versions" role="group" aria-label="Play">
+          <button type="button" id="clip-raw" class="type-label" aria-pressed="false">Raw</button>
+          <button type="button" id="clip-processed" class="type-label" aria-pressed="true">Processed</button>
+        </div>
+        <div class="clip-buttons">
+          <button type="button" id="clip-again" class="button type-label" hidden>Record again</button>
+          <button type="button" id="clip-main" class="play-button" aria-label="Record">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"></svg>
+          </button>
+          <button type="button" id="clip-delete" class="button type-label" hidden>Delete clip</button>
+        </div>
+        <p class="clip-note type-caption">Plays on your speakers or headphones. The clip stays in memory and is deleted when Hushy quits.</p>
       </main>
       <main id="settings" class="sub-view settings" hidden>
         <section class="settings-column" aria-labelledby="general-heading">

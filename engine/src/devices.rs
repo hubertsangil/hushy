@@ -29,6 +29,8 @@ pub trait Devices: Send {
     fn default_mics(&self) -> DefaultMics;
     /// Changes the defaults named in `mics`; a `None` is left as it is.
     fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String>;
+    /// The id of the output the system plays sound on, if there is one.
+    fn default_output(&self) -> Option<String>;
     fn inputs(&self) -> Vec<Device>;
     fn outputs(&self) -> Vec<Device>;
     fn input_rate(&self, id: &str) -> Result<u32, String>;

@@ -5,10 +5,13 @@
 //! Mute comes last, on the playback side, so that nothing gets past it.
 //! The limiter is the last stage that can raise the level: what comes after it
 //! only reads between samples it put out, or turns them down.
+//! A test clip records the microphone before gain and what leaves the limiter,
+//! so it holds the voice even while apps hear silence.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use crate::clip::Recorder;
 use crate::compressor::LevelCompressor;
 use crate::controls::{Controls, Ramp, Value};
 use crate::drift::DriftReader;
@@ -28,6 +31,7 @@ pub(crate) fn pipe(
     rate: u32,
     controls: Arc<Controls>,
     levels: Arc<Levels>,
+    mut recorder: Recorder,
 ) -> (CaptureFn, PlaybackFn) {
     let (mut producer, mut consumer) = rtrb::RingBuffer::<f32>::new(rate as usize);
     // Held back beyond each block, to absorb uneven callback timing.
@@ -67,13 +71,19 @@ pub(crate) fn pipe(
         compressor.update();
         room.update();
         limiter.update();
+        recorder.begin();
+        let ceiling = settings.ceiling();
         for frame in data.chunks_exact(channels) {
-            let mono = frame.iter().sum::<f32>() / channels as f32 * gain.next(target);
+            let raw = frame.iter().sum::<f32>() / channels as f32;
+            recorder.raw(raw);
+            let mono = raw * gain.next(target);
             loudest = loudest.max(mono.abs());
             // Full only if playback stalled; dropping the sample is all we can do.
             filter.push(mono, &mut |s| {
                 let voice = compressor.process(gate.process(eq.process(s)));
-                let _ = producer.push(limiter.process(room.process(voice)));
+                let sent = limiter.process(room.process(voice));
+                recorder.processed(sent.clamp(-ceiling, ceiling));
+                let _ = producer.push(sent);
             });
         }
         input_levels.gained.raise(loudest);
