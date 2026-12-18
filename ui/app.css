@@ -1,6 +1,8 @@
 :root {
   /* The bundled font files register under this name. */
   --font-family-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+  /* Motion: things that answer the user start fast and settle. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [hidden] {
@@ -24,6 +26,7 @@ body {
 }
 
 button {
+  cursor: pointer;
   border: 0;
   background: none;
   color: inherit;
@@ -51,8 +54,8 @@ button {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 44px; /* 43 plus the 1 px divider */
-  padding: 0 var(--space-2) 0 18px;
+  height: 52px; /* 51 plus the 1 px divider */
+  padding: 0 var(--space-3) 0 var(--space-4);
   border-bottom: var(--border-thin) solid var(--border-subtle);
 }
 
@@ -66,20 +69,33 @@ button {
   pointer-events: none;
 }
 
+.lockup {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+
+.brand .view-name {
+  margin-left: var(--space-1);
+}
+
 .window-buttons {
   display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .icon-button {
   display: grid;
   place-items: center;
-  width: var(--size-control-sm);
-  height: var(--size-control-sm);
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
 
 .icon-button:hover {
+  background: var(--bg-surface);
   color: var(--text-primary);
 }
 
@@ -122,7 +138,7 @@ main {
 }
 
 .title-button {
-  height: var(--size-control-sm);
+  height: 36px;
   margin-right: var(--space-2);
 }
 
@@ -130,12 +146,12 @@ main {
    status, between the input and output meters. */
 #simple {
   position: relative;
-  padding-top: 74px;
+  padding-top: 42px;
 }
 
 .meter,
 .fader {
-  --track: 284px;
+  --track: 340px;
   position: relative;
   width: 64px;
   height: calc(var(--track) + 51px);
@@ -198,7 +214,7 @@ main {
   position: absolute;
   top: 24px;
   left: 48px;
-  height: 284px;
+  height: var(--track);
   color: var(--text-secondary);
   text-align: left;
 }
@@ -214,11 +230,11 @@ main {
 }
 
 .meter-scale span:nth-child(2) {
-  top: 136px;
+  top: calc(var(--track) / 2 - 6px);
 }
 
 .meter-scale span:nth-child(3) {
-  top: 270px;
+  top: calc(var(--track) - 14px);
 }
 
 .meter-reading {
@@ -257,6 +273,11 @@ main {
   border-radius: var(--radius-full);
   background: var(--bg-surface);
   color: var(--text-disabled);
+  transition: transform 120ms var(--ease-out);
+}
+
+.mesh:active {
+  transform: scale(0.97);
 }
 
 .mesh.lit {
@@ -270,19 +291,85 @@ main {
   fill: currentColor;
 }
 
-/* Across the dots while muted. */
+/* Muted: the dots settle a little smaller under the slash. */
+.mesh .dots {
+  transition: transform 200ms var(--ease-out);
+}
+
+.mesh.muted .dots {
+  transform: scale(0.94);
+}
+
+/* ui/mesh.ts scales and fades each ring around the center of the mesh.
+   Turning on lights the rings from the center out; turning off dims them all
+   at once, and faster. */
+.mesh .ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  color: inherit;
+  transition: color 150ms ease;
+}
+
+.mesh.lit .ring {
+  transition-duration: 250ms;
+}
+
+.mesh.lit .ring:nth-child(2) {
+  transition-delay: 40ms;
+}
+
+.mesh.lit .ring:nth-child(3) {
+  transition-delay: 70ms;
+}
+
+.mesh.lit .ring:nth-child(4) {
+  transition-delay: 90ms;
+}
+
+/* Bypass: the dots hollow into rings, as on the tray icon. */
+.mesh .dots circle {
+  stroke: currentColor;
+  stroke-width: 0;
+  transition:
+    fill-opacity 200ms var(--ease-out),
+    stroke-width 200ms var(--ease-out);
+}
+
+.mesh.bypass .dots circle {
+  fill-opacity: 0;
+  stroke-width: 3;
+}
+
+/* Across the dots while muted. It draws in from the bottom left and pulls back
+   faster, then hides, since a round cap still shows a dot at no length. */
 .mesh .slash {
-  display: none;
+  /* Above the dots: their transforms and opacity paint them over a plain sibling. */
+  position: relative;
+  z-index: 1;
   width: 300px;
   height: 300px;
   fill: none;
   stroke: var(--text-primary);
   stroke-width: 8;
   stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0s 150ms;
+}
+
+.mesh .slash path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 150ms var(--ease-out);
 }
 
 .mesh.muted .slash {
-  display: block;
+  opacity: 1;
+  transition: none;
+}
+
+.mesh.muted .slash path {
+  stroke-dashoffset: 0;
+  transition-duration: 200ms;
 }
 
 .slash .slash-halo {
@@ -290,19 +377,50 @@ main {
   stroke-width: 20;
 }
 
-/* Set from the input level while the mesh is lit. */
-.mesh.lit svg {
-  opacity: var(--mesh-glow, 1);
-}
-
 .status {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  height: 100px; /* holds the cable button, so the mesh never moves */
+  height: 114px; /* holds the preset or the cable button, so the mesh never moves */
   margin-top: 22px;
   text-align: center;
+}
+
+/* The preset, a pill under the sentence. Its key shows in its menu. */
+.status-preset {
+  margin-top: 10px;
+}
+
+.status-preset[hidden] {
+  display: none;
+}
+
+.status-preset #preset {
+  width: auto;
+}
+
+.status-preset #preset .dropdown-button {
+  width: auto;
+  height: 32px;
+  padding: 0 var(--space-3);
+}
+
+.status-preset #preset .dropdown-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.status-preset #preset .dropdown-text .type-label {
+  max-width: 160px;
+}
+
+/* Opens upward over the mesh, centered on the pill. */
+.status-preset #preset .menu {
+  left: 50%;
+  margin-left: -120px;
+  transform-origin: bottom center;
 }
 
 .status p {
@@ -315,7 +433,7 @@ main {
 }
 
 .status .button {
-  margin-top: -6px;
+  margin-top: 10px; /* where the preset would be */
   width: 120px;
   padding: 0;
 }
@@ -766,8 +884,8 @@ main {
   position: absolute;
   left: 50%;
   display: flex;
-  width: 200px;
-  height: 32px;
+  width: 216px;
+  height: 36px;
   padding: 2px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -901,17 +1019,27 @@ main {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+/* Three selectors share 480 px: output is the one with the longest names. */
+.top-bar .dropdown {
+  width: 150px;
+}
+
+.top-bar #output {
+  width: 180px;
 }
 
 .top-bar #noise-button {
-  gap: 10px;
-  width: 144px;
+  gap: var(--space-2);
+  width: 160px;
   margin-left: auto;
   padding: 0;
 }
 
 .top-bar .switches {
+  gap: var(--space-3);
   margin-left: 0;
 }
 
@@ -932,13 +1060,13 @@ main {
 .eq-area {
   position: relative;
   flex: 1;
-  margin-top: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 /* This view has no headline; what needs attention is said over the graph. */
 #notice {
   position: absolute;
-  top: 44px;
+  top: 52px;
   left: 50%;
   max-width: 880px;
   padding: var(--space-1) var(--space-3);
@@ -958,7 +1086,7 @@ main {
   position: relative;
   isolation: isolate;
   width: 928px;
-  height: 216px;
+  height: 224px;
   margin: 0 auto;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
@@ -969,17 +1097,26 @@ main {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4) 0;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 .eq-hint,
 .eq-band {
   color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* The pad and the graph sit 8 px lower than the panel's own pixels, under the
+   taller header. Their children are placed in this box. */
+.eq .pad,
+.eq .eq-fine {
+  position: absolute;
+  inset: var(--space-2) 0 0;
 }
 
 .eq-hint {
-  margin-left: var(--space-3);
+  margin-left: 0;
 }
 
 /* Pad or Fine tune, and what belongs to only one of them. */
@@ -995,7 +1132,7 @@ main {
 .eq-views {
   position: relative;
   display: flex;
-  height: 28px;
+  height: 32px;
   margin-left: var(--space-3);
   padding: 2px;
   border-radius: var(--radius-md);
@@ -1022,15 +1159,15 @@ main {
 
 .eq-kinds {
   display: flex;
-  height: 28px;
-  margin-right: var(--space-2);
+  height: 32px;
+  margin-right: 0;
   padding: 2px;
   border-radius: var(--radius-md);
   background: var(--bg-canvas);
 }
 
 .eq-kinds button {
-  width: 78px;
+  padding: 0 10px;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
@@ -1101,6 +1238,14 @@ main {
   inset: -7px;
   border: var(--border-thin) solid var(--text-primary);
   border-radius: var(--radius-full);
+}
+
+.eq-point {
+  transition: transform 160ms var(--ease-out);
+}
+
+.eq-point:active {
+  transform: scale(1.12);
 }
 
 .eq-point:focus-visible {
@@ -1189,12 +1334,19 @@ main {
 
 .pad-thumb {
   position: absolute;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
-  border-radius: var(--radius-sm);
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: var(--radius-full);
   background: var(--action-bg);
   cursor: grab;
+  transition: transform 160ms var(--ease-out);
+}
+
+/* Held, it lifts a little; it settles back when let go. */
+.pad-thumb.dragging {
+  cursor: grabbing;
+  transform: scale(1.15);
 }
 
 .pad-said {
@@ -1252,13 +1404,13 @@ main {
 }
 
 .pad .pad-compare {
-  top: 164px;
+  top: 172px;
   left: 704px;
   width: 128px;
 }
 
 .pad .pad-reset {
-  top: 164px;
+  top: 172px;
   left: 840px;
   width: 72px;
 }
@@ -1274,17 +1426,18 @@ main {
 
 .strips {
   display: flex;
-  justify-content: center;
-  gap: var(--space-2);
+  flex: none;
+  gap: var(--space-3);
 }
 
 .strip {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 3px;
-  width: 148px;
-  height: 292px;
-  padding: var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
+  height: 320px;
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
@@ -1294,7 +1447,11 @@ main {
   align-items: center;
   justify-content: space-between;
   height: 24px;
-  margin: var(--space-1) var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.strip > * {
+  flex: none;
 }
 
 .strip-columns {
@@ -1304,8 +1461,16 @@ main {
 
 .strip .meter,
 .strip .fader {
-  --track: 132px;
-  width: 66px;
+  --track: 120px;
+  width: 60px;
+}
+
+.strip .fader-track {
+  left: 28px;
+}
+
+.strip .meter-track {
+  left: 26px;
 }
 
 /* Only the output's level is also given as a number. */
@@ -1322,34 +1487,43 @@ main {
 }
 
 /* Three columns: the compressor's threshold, ratio and reduction. */
-.strip-columns.narrow > .meter,
 .strip-columns.narrow > .fader {
+  width: 38px;
+}
+
+.strip-columns.narrow > .meter {
   width: 44px;
 }
 
-.narrow .fader-track {
-  left: 20px;
+.strip .narrow .fader-track {
+  left: 17px;
 }
 
-.narrow .meter-track {
+.strip .narrow .meter-track {
   left: 18px;
 }
 
 /* Names wider than the column stay centered over it. */
 .narrow .fader-name,
 .narrow .meter-name {
-  margin: 0 -8px;
+  margin: 0 -4px;
   white-space: nowrap;
 }
 
 .field {
   display: flex;
   justify-content: space-between;
-  height: 20px;
+  height: 24px;
   align-items: center;
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
+}
+
+/* The first value field sits on the strip's bottom edge, however tall the rest. */
+.strip .strip-columns + .field,
+.strip .strip-columns + label.field {
+  margin-top: auto;
 }
 
 .field span:first-child {
@@ -1367,43 +1541,6 @@ main {
   font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: text;
-}
-
-#send-to .dropdown {
-  width: 100%;
-}
-
-/* One line, the size of the fields above it. Its chevron, not a border,
-   tells it from them: a border means selected. */
-#send-to .dropdown-button {
-  height: 22px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-}
-
-#send-to .dropdown-button::before {
-  content: "Send to";
-  font-family: var(--font-family-sans);
-  color: var(--text-secondary);
-  font-size: var(--font-size-caption);
-}
-
-#send-to .dropdown-text {
-  text-align: right;
-}
-
-#send-to .dropdown-text .type-caption {
-  display: none;
-}
-
-#send-to .dropdown-text .type-label {
-  font-size: var(--font-size-caption);
-}
-
-#send-to .menu {
-  right: 0;
-  left: auto;
-  transform-origin: bottom right;
 }
 
 .toggle {
@@ -1457,7 +1594,7 @@ main {
 
 /* Fixed, so that the longer label moves nothing. */
 .switch {
-  gap: 10px;
+  gap: var(--space-2);
   width: 112px;
   padding: 0;
 }
@@ -1510,6 +1647,7 @@ main {
   position: absolute;
   bottom: calc(100% + var(--space-1));
   left: 0;
+  z-index: 2; /* over the mute slash, which sits over the mesh */
   width: 240px;
   padding: var(--space-1);
   border-radius: var(--radius-md);
@@ -1533,22 +1671,57 @@ main {
 }
 
 .menu-heading {
+  display: flex;
+  justify-content: space-between;
   padding: var(--space-1) var(--space-2);
+  color: var(--text-secondary);
+}
+
+/* A note under the rows, as on the output menu. */
+.menu-footer {
+  padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--text-secondary);
 }
 
 .menu ul {
   max-height: 408px; /* twelve rows */
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none; /* .menu-scrollbar draws it */
   list-style: none;
   outline: none;
+}
+
+/* A thumb over the rows' right padding, only when the rows overflow. */
+.menu-scrollbar {
+  position: absolute;
+  right: 2px;
+  width: 4px;
+}
+
+.menu-scrollbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px; /* a wider area to grab */
+}
+
+.menu-thumb {
+  width: 4px;
+  border-radius: var(--radius-full);
+  background: var(--text-disabled);
+  transition: background-color 150ms var(--ease-out);
+}
+
+.menu-scrollbar:hover .menu-thumb,
+.menu-scrollbar.dragging .menu-thumb {
+  background: var(--text-secondary);
 }
 
 .menu li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 232px;
+  width: 100%;
   height: 34px;
   padding: 0 var(--space-2);
   border-radius: 6px;
@@ -1645,13 +1818,7 @@ main {
   color: var(--text-primary);
 }
 
-/* "Ctrl+Alt+P for next", beside the preset in the Simple view. */
-.next-hint {
-  flex: none;
-  color: var(--text-secondary);
-}
-
-/* General: start with the computer over the output device. */
+/* General: start with the computer. */
 .general {
   display: flex;
   flex-direction: column;
@@ -1889,7 +2056,7 @@ main {
 }
 
 /* Settings, Appearance (settings-appearance.png): Theme and Accessibility over
-   Keyboard and Always on, in two equal columns. */
+   Keyboard, in two equal columns. */
 .settings-page.appearance {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2007,17 +2174,6 @@ main {
   width: 152px;
 }
 
-.always-on {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  color: var(--text-secondary);
-}
-
-.appearance .always-on {
-  padding: 17px 20px 23px;
-}
-
 /* Press feedback: controls answer a press as the mesh does (97%, 120-160 ms).
    The large rows and tiles move less, so they read as pressed, not shrunk. */
 :is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
@@ -2059,16 +2215,36 @@ main {
   box-shadow: inset 0 0 0 var(--border-thin) var(--border-strong);
 }
 
-/* Reduce motion: the mesh stays at full brightness rather than following the
-   voice. The meters still show the level. */
-:root[data-motion="reduce"] .mesh.lit svg {
-  opacity: 1;
+/* Reduce motion: the mesh stays still and at full brightness rather than
+   following the voice (ui/mesh.ts); the meters still show the level. States
+   change by fading alone. */
+:root[data-motion="reduce"] :is(.mesh, .mesh .dots) {
+  transform: none;
+  transition: none;
+}
+
+:root[data-motion="reduce"] .mesh .slash {
+  transition: opacity 150ms ease;
+}
+
+:root[data-motion="reduce"] .mesh .slash path {
+  stroke-dashoffset: 0;
+  transition: none;
 }
 
 :root[data-motion="reduce"]
   :is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
   transform: none;
   transition: none;
+}
+
+:root[data-motion="reduce"] :is(.pad-thumb, .eq-point) {
+  transition: none;
+}
+
+:root[data-motion="reduce"] .pad-thumb.dragging,
+:root[data-motion="reduce"] .eq-point:active {
+  transform: none;
 }
 
 :root[data-motion="reduce"] .toggle::after {
@@ -2089,6 +2265,40 @@ main {
 
 :root[data-motion="reduce"] .menu {
   transition: opacity 150ms ease;
+}
+
+/* A theme change is one view transition: ui/appearance.ts grows the new theme
+   in a circle from the chosen tile, so the default crossfade is switched off.
+   Reduce motion crossfades instead. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-motion="reduce"]::view-transition-old(root),
+:root[data-motion="reduce"]::view-transition-new(root) {
+  animation: 150ms ease both;
+}
+
+:root[data-motion="reduce"]::view-transition-old(root) {
+  animation-name: theme-fade-out;
+}
+
+:root[data-motion="reduce"]::view-transition-new(root) {
+  animation-name: theme-fade-in;
+}
+
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
 @starting-style {

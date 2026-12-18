@@ -24,6 +24,8 @@ function start() {
     band("peak", 6000, -7),
     band("high_shelf", 8000),
   ];
+  /** What a reset puts each band back to: flat, where the engine starts it. */
+  const flat = [band("low_shelf", 100), band("peak", 250, 0, 1), band("peak", 1000, 0, 1), band("peak", 4000, 0, 1), band("high_shelf", 8000)];
   const state: Record<string, any> = {
     inputs: [usb, device("webcam", "Webcam"), device("headset", "Headset (Hands-Free AG Audio)")],
     outputs: [device("speakers", "Speakers"), cable],
@@ -141,6 +143,7 @@ function start() {
     else if (type === "select_input") state.input = state.inputs.find((d: { id: string }) => d.id === value) ?? null;
     else if (type === "select_output") state.output = state.outputs.find((d: { id: string }) => d.id === value) ?? null;
     else if (type === "set_band") state.eq[value.index] = value.band;
+    else if (type === "reset_band") state.eq[value] = { ...flat[value] };
     else if (type === "set_hotkey") {
       state.recording_hotkey = null;
       state.hotkeys = state.hotkeys.map((h: { action: string }) => (h.action === value.action ? { ...h, keys: value.keys } : h));
