@@ -1,8 +1,11 @@
+// First, so the browser preview has its stand-in engine before anything asks it.
+import "./dev-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
+import { appearancePage, applyAppearance, type Appearance, type AppearanceCommand } from "./appearance";
 import { clipView, type Clip, type ClipCommand } from "./clip";
 import { dropdown, type Option } from "./dropdown";
 import { equalizer, type Band, type EqCommand } from "./eq";
@@ -40,6 +43,7 @@ interface State extends StatusState, HotkeyState, SetupState {
   clip: Clip | null;
   clip_processed: boolean;
   clip_problem: string | null;
+  appearance: Appearance;
 }
 
 type Command =
@@ -65,6 +69,7 @@ type Command =
   | PresetCommand
   | ClipCommand
   | HotkeyCommand
+  | AppearanceCommand
   | { type: "listen_to_inputs"; value: boolean }
   | { type: "refresh" };
 
@@ -119,12 +124,15 @@ const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
 );
 const showClip = clipView($("#test"), (command) => void send(command));
 const showHotkeys = hotkeyRows($("#hotkey-rows"), $("#hotkey-problem"), (command) => void send(command));
+const showAppearance = appearancePage($("#settings-appearance"), (command) => void send(command));
 const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
   void send(command),
 );
 
 function render(state: State) {
   current = state;
+  applyAppearance(state.appearance);
+  showAppearance(state.appearance);
   showInput({ options: state.inputs, selected: state.input });
   showOutput({ options: state.outputs, selected: state.output });
   const preset = state.presets.find((p) => p.id === state.preset) ?? null;
@@ -474,6 +482,9 @@ const views = $("#views");
 const viewName = $("#view-name");
 const done = $<HTMLButtonElement>("#done");
 const openSettings = $<HTMLButtonElement>("#open-settings");
+const settingsPages = $("#settings-pages");
+const showGeneral = $<HTMLButtonElement>("#show-general");
+const showAppearancePage = $<HTMLButtonElement>("#show-appearance");
 let advanced = false;
 /** The sub-view open over the main views, if any. */
 let subView: HTMLElement | null = null;
@@ -517,6 +528,7 @@ function showSubView(view: HTMLElement | null, name = "") {
   settingsView.hidden = view !== settingsView;
   testView.hidden = view !== testView;
   views.hidden = view !== null;
+  settingsPages.hidden = view !== settingsView;
   openSettings.hidden = view !== null;
   openTest.hidden = view !== null;
   viewName.hidden = view === null;
@@ -525,12 +537,26 @@ function showSubView(view: HTMLElement | null, name = "") {
   if (from === setupView && view !== setupView) setup.close();
   // Setup focuses its own step.
   if (view === setupView) return;
-  if (view === settingsView) $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  if (view === settingsView) {
+    // Settings opens on General.
+    showSettingsPage(false);
+    $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  }
   else if (view === testView) $("#clip-main").focus();
   else if (from === settingsView) openSettings.focus();
   else if (from === testView) openTest.focus();
   else (setupCable.hidden ? mesh : setupCable).focus();
 }
+
+/** General or Appearance, in Settings. */
+function showSettingsPage(appearance: boolean) {
+  $("#settings-general").hidden = appearance;
+  $("#settings-appearance").hidden = !appearance;
+  showGeneral.setAttribute("aria-pressed", String(!appearance));
+  showAppearancePage.setAttribute("aria-pressed", String(appearance));
+}
+showGeneral.addEventListener("click", () => showSettingsPage(false));
+showAppearancePage.addEventListener("click", () => showSettingsPage(true));
 
 /** Listening is asked for only when it changes, as it opens every microphone. */
 let listening = false;
@@ -587,6 +613,15 @@ done.addEventListener("click", () => {
   const clip = current?.clip;
   if (subView === testView && (clip?.recording || clip?.playing)) void send({ type: "stop_clip" });
   showSubView(null);
+});
+
+// Esc closes Settings, Test or the cable step as Done does, unless something
+// inside used it first: a menu, a typed value, new keys or a dialog.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || done.hidden) return;
+  if (document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  done.click();
 });
 
 /** While the clip records or plays, its time and waveform move on their own. */

@@ -1287,11 +1287,11 @@ main {
   width: 100%;
 }
 
-/* One line, the size of the fields above it. */
+/* One line, the size of the fields above it. Its chevron, not a border,
+   tells it from them: a border means selected. */
 #send-to .dropdown-button {
   height: 22px;
   padding: 0 var(--space-2);
-  border: var(--border-thin) solid var(--border-strong);
   border-radius: var(--radius-sm);
 }
 
@@ -1455,18 +1455,27 @@ main {
   outline-offset: -2px;
 }
 
-/* Settings: General on the left, Presets on the right. */
+/* Settings: two pages, switched in the title bar. General has Hotkeys and
+   General on the left, Presets on the right. */
 .settings {
-  flex-direction: row;
   align-items: stretch;
+  /* As in settings.png and settings-appearance.png: headings 28 under the
+     title bar, panels 11 under their headings. */
+  padding-top: 28px;
+}
+
+.settings-page {
+  display: flex;
+  flex: 1;
   gap: var(--space-6);
+  min-height: 0;
 }
 
 .settings-column {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 11px;
   min-width: 0;
 }
 
@@ -1484,7 +1493,7 @@ main {
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 11px;
 }
 
 .hotkeys {
@@ -1631,8 +1640,11 @@ main {
   background: var(--bg-surface);
 }
 
-/* The last preset stays: its Delete reads as unavailable, and says why on hover. */
-.small-button:disabled {
+/* The last preset stays: its Delete reads as unavailable, and says why on
+   hover. It loses its fill too, so this does not show by color alone. */
+.small-button:disabled,
+.preset-row[aria-current="true"] .small-button:disabled {
+  background: none;
   color: var(--text-disabled);
 }
 
@@ -1653,6 +1665,7 @@ main {
 }
 
 .settings-note {
+  margin-top: 5px;
   color: var(--text-secondary);
 }
 
@@ -1702,4 +1715,167 @@ main {
 
 .dialog-buttons .button:not(.primary) {
   background: var(--bg-surface);
+}
+
+/* Settings, Appearance (settings-appearance.png): Theme and Accessibility over
+   Keyboard and Always on, in two equal columns. */
+.settings-page.appearance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+.appearance .settings-section {
+  height: 100%;
+}
+
+.appearance .panel {
+  margin: 0;
+  padding: 20px;
+  list-style: none;
+}
+
+.appearance .panel:is(.theme-panel, .accessibility) {
+  flex: 1;
+}
+
+.theme-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+/* A selectable tile: raised; chosen, outlined with a check mark. */
+.theme-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  height: 136px;
+  padding-top: 12px;
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.theme-tile[aria-checked="true"] {
+  border-color: var(--border-strong);
+}
+
+.theme-tile:not([aria-checked="true"]) .theme-check {
+  display: none;
+}
+
+/* Each drawing shows its own theme, so it takes the raw steps of that theme. */
+.theme-preview {
+  display: block;
+  width: 96px;
+  height: 72px;
+}
+
+.pv-dark-bg {
+  fill: var(--color-black);
+}
+
+.pv-dark-block {
+  fill: var(--color-gray-800);
+}
+
+.pv-dark-pill,
+.pv-light-bg {
+  fill: var(--color-white);
+}
+
+.pv-light-block {
+  fill: var(--color-gray-200);
+}
+
+.pv-light-pill {
+  fill: var(--color-black);
+}
+
+.pv-frame {
+  fill: none;
+  stroke: var(--color-gray-500);
+}
+
+.appearance .theme-panel {
+  padding-bottom: 17px;
+}
+
+.theme-panel .settings-hint {
+  margin: 20px 0 0;
+}
+
+.accessibility {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.access-option .settings-hint {
+  margin: 7px 0 0;
+}
+
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appearance .keyboard {
+  padding: 14px 20px 18px;
+}
+
+.keyboard dd {
+  display: grid;
+  place-items: center;
+  width: 152px;
+}
+
+.always-on {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  color: var(--text-secondary);
+}
+
+.appearance .always-on {
+  padding: 17px 20px 23px;
+}
+
+/* High contrast: brighter secondary text (tokens.css), and an outline on every
+   control whose fill alone tells it from what is around it. The outline is
+   the one border that does not mean selected. It is drawn inside the control,
+   so nothing moves, and never replaces the focus ring. Selectable tiles and
+   rows get none: there, an outline means selected. */
+:root[data-contrast="more"]
+  :is(
+    .button:not(.primary),
+    .dropdown-button,
+    .toggle,
+    .keycap:not(.recording, dd),
+    .field,
+    .pad-field,
+    .fader-input,
+    .preset-name,
+    .small-button:enabled,
+    .segmented,
+    .eq-views,
+    .eq-kinds,
+    .menu,
+    .dialog,
+    .mesh,
+    .noise-card:not(.on)
+  ) {
+  box-shadow: inset 0 0 0 var(--border-thin) var(--border-strong);
+}
+
+/* Reduce motion: the mesh stays at full brightness rather than following the
+   voice. The meters still show the level. */
+:root[data-motion="reduce"] .mesh.lit svg {
+  opacity: 1;
 }

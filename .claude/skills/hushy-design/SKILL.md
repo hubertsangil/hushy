@@ -20,13 +20,13 @@ Black and white, Geist set tight, depth from gray steps. Source of truth: the Pe
 
 **Depth.** Three flat steps: `--bg-canvas` (window) → `--bg-surface` (panels, bars, cards) → `--bg-raised` (controls, fields, menus, dialogs). A control takes a step that differs from its container, so the secondary button inside a raised dialog uses `--bg-surface`. No shadows or gradients.
 
-**Borders.** A 1 px `--border-strong` border means *selected*. The focus ring is 2 px `--focus-ring`, 3 px outside the control (`outline: var(--border-thick) solid var(--focus-ring); outline-offset: 3px`). The 1 px `--border-subtle` line appears only as a divider (title bar, menu sections, EQ grid). Everything else is borderless.
+**Borders.** A 1 px `--border-strong` border means *selected*. The one exception is High contrast, which draws a 1 px `--border-strong` outline inside each filled control that is not selectable (buttons, fields, toggles, menus, dialogs, switches); tiles and rows that can be selected never get it, so there a line still means selected. The focus ring is 2 px `--focus-ring`, 3 px outside the control (`outline: var(--border-thick) solid var(--focus-ring); outline-offset: 3px`). The 1 px `--border-subtle` line appears only as a divider (title bar, menu sections, EQ grid). Everything else is borderless.
 
 **State.** Every state reads without color or brightness: a changed label (Mute → Muted), a `!` with a sentence, a slash, a check mark, or a changed shape.
 
 **Type.** Geist only, through the `.type-*` classes, which carry the negative tracking. Bundle the font files with the app: Hushy makes no network requests. `label` (13/500) is for control text, `body` (13/400) for sentences, `caption` (11) for field names and scales, `headline` for the one status line of a view, `title` for section and dialog headings.
 
-**Text contrast.** `--text-primary` and `--text-secondary` pass 4.5:1 on all three backgrounds in both themes. `--text-disabled` does not (about 2:1 to 2.7:1): use it for disabled controls and inactive graphics, never for text someone needs to read.
+**Text contrast.** `--text-primary` and `--text-secondary` pass 4.5:1 on all three backgrounds in both themes, also with High contrast (lowest: 6.2:1, `--text-secondary` on `--bg-raised` in light). `--text-disabled` does not (about 2:1 to 2.7:1): use it for disabled controls and inactive graphics, never for text someone needs to read. `npm run build` checks every pair (`scripts/contrast.mjs`; `npm run contrast` lists them).
 
 **Spacing and shape.** Spacing from `--space-*`. Radius: 12 panels, dialogs and window; 8 controls; 6 items nested inside an 8 control with a 2-4 px inset; 4 small fields, thumbs and tooltips; full for toggles.
 
@@ -39,6 +39,7 @@ Black and white, Geist set tight, depth from gray steps. Source of truth: the Pe
 The window is 960 × 640. A 43 px title bar plus 1 px divider holds the mark and name (left), the Simple/Advanced switch (center, main views only), then test, settings, minimize and close (right). Sub-views (Setup, Test, Settings) show their name beside "Hushy" and replace the switch and tools with a Done button. Page margin is 16 in the main views and 48 in Settings and Test.
 
 - **Simple view:** input meter and gain fader left, mic mesh and status centered, output meter right, bottom bar with microphone, preset, Mute and Bypass.
+- **Settings:** a General | Appearance switch in the title bar, where the Simple/Advanced switch is; it opens on General (`settings.png`). Appearance (`settings-appearance.png`, `settings-appearance-light.png`) has Theme and Accessibility over Keyboard and Always on.
 - **Advanced view:** selectors and the three main buttons on top, Voice panel (Pad or Fine tune), then six equal strips in processing order (Input gain, Noise, Gate, Compressor, Limiter, Output).
 
 Microphone selector, preset selector and meters stay visible in both.
@@ -55,13 +56,15 @@ Microphone selector, preset selector and meters stay visible in both.
 | Click a value | Type an exact number; Enter applies, Esc cancels |
 | Tab and arrow keys | Reach and change every control |
 | Click the mesh | Toggles noise cancellation |
+| Esc | Closes a menu, a typed value, new keys or a dialog first; else closes Settings, Test or the cable step, as Done |
+| Page Up / Page Down | Larger steps on faders and value fields (Q on an EQ point, room on the voice pad) |
 | Close window | Audio keeps running; Hushy stays in the tray |
 
 Meters update 30 times a second and the peak line holds 1 s. While noise cancelling is on, mesh dot brightness follows the input level. Setting changes apply at once.
 
 ## Not yet designed
 
-Light theme screens (derive from the semantic variables), the control that switches theme, hover, pressed and disabled states, motion, and the macOS window controls. Choose the quietest option that obeys the rules above, record it here, and tell the user it was a choice.
+Hover, pressed and disabled states, motion, and the macOS window controls. Choose the quietest option that obeys the rules above, record it here, and tell the user it was a choice.
 
 Choices so far:
 
@@ -101,6 +104,11 @@ Choices so far:
 - Tray icon: the engine picks one state, error first (no audio runs, or no virtual cable), then muted (it wins over bypass, as for the sound), then bypass, else on. Noise cancellation off still shows on. The tooltip says the state in words ("Hushy: Microphone muted"). White drawings on a dark taskbar, black on a light one, black as a template in the macOS menu bar. `python brand/kit.py tray` exports all four states (`brand/tray-proof.png` shows them).
 - Tray popup (`tray-popup.png`): the noise card's second line names the noise hotkey ("Ctrl+Alt+N"), or reads "Click to turn it off" / "… on" while it is not available. While the icon shows error, that line is `!` and the window's headline ("! Microphone disconnected"); a warning while running replaces it too. Mute and Bypass read Muted and Bypassed when on, without icons, as in the image. More presets than fit scroll. Esc or a click elsewhere closes the popup; it is rebuilt each time it opens, so it holds no memory while closed. Open Hushy opens or raises the window; Quit stops the audio and gives back the default microphone.
 - Hotkeys: defaults Ctrl+Alt+N (noise), M (mute), P (next preset), B (bypass); the same keys read Control+Option on macOS, and the Windows key reads Win (Command on macOS). A keycap click shows "Press new keys…"; the next key with Ctrl, Alt or Win is taken, and Esc, Tab or leaving the keycap keeps the old keys. Keys another Hushy hotkey has, or another app holds, are refused with a `!` line under the list ("! Ctrl+Alt+M is already the Mute mic hotkey. Choose different keys." / "! Ctrl+Alt+K is used by another app. Choose different keys.") and the old keys keep working. A hotkey another app held when Hushy started keeps its keys, does nothing, and is named in that line until the user picks keys again (the same keys try again).
+- Appearance: Dark is the default; Light; System follows the computer, also when it changes while Hushy runs. High contrast and Reduce motion start off. The engine remembers all three in `settings.json`, the same for every microphone; the tray popup takes the window's theme. The theme tiles are a radio group: Tab reaches the chosen one, the arrow keys move and choose. Each tile draws its theme in that theme's own raw colors, with a `--color-gray-500` frame in both themes, as designed.
+- High contrast raises `--text-secondary` to gray-300 (dark) or gray-700 (light) and `--border-strong` to gray-400 or gray-600, and adds the control outlines (see Borders). Reduce motion keeps the mic mesh at full brightness instead of following the voice; the meters still move, since they show the level.
+- Light theme screens use the semantic variables unchanged; each screen was checked in light with the browser stand-in engine (`npm run dev`, then `/?theme=light&scene=muted`; scenes are listed in `ui/dev-engine.ts`).
+- The last preset's dimmed Delete also loses its fill, so it does not read as unavailable by brightness alone. The Advanced "Send to" menu has no border: its chevron tells it from the fields.
+- Value fields take Page Up/Down for ten steps, and Delete restores the default while the whole value is selected (as it is on focus). The voice pad takes Page Up/Down (room) and Home/End (tone) for larger steps.
 - Started by the computer, Hushy opens in the tray without the window. Starting Hushy again while it runs opens the window of the one already running.
 
 ## Check

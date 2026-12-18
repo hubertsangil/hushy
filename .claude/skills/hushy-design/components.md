@@ -12,7 +12,7 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Small button | 56 × 28, radius 6, caption | `--bg-raised` | | Preset row Delete |
 | Text action | caption | `--text-secondary`, no fill | | Duplicate, Rename |
 | Toggle | 36 × 20, full; knob 14, inset 3 | track `--bg-raised`, knob `--text-secondary` left | track `--action-bg`, knob `--action-text` right | `role="switch"` |
-| Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced 200 wide; Raw/Processed; Pad/Fine tune (h 28, inset 2, track `--bg-canvas`); EQ filter type (h 28, inset 2, track `--bg-canvas`) |
+| Segmented switch | h 32, track radius 8; segment radius 6, inset 2 | track `--bg-surface`, text `--text-secondary` | segment `--action-bg` | Simple/Advanced and General/Appearance 200 wide; Raw/Processed; Pad/Fine tune (h 28, inset 2, track `--bg-canvas`); EQ filter type (h 28, inset 2, track `--bg-canvas`) |
 | Play button | circle 64, icon 20 | | `--action-bg` | Test clip: Record (dot), Stop (square), Play clip (triangle); the label names the action |
 
 ## Fields and menus
@@ -25,6 +25,8 @@ Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`
 | Keycap | 156 × 32, radius 6, `--bg-raised`; recording: inverted with "Press new keys…". Unavailable key: `!` sentence under the list. `ui/hotkeys.ts` |
 | Selectable row | radius 8 (preset, h 48) or 12 (microphone, 600 × 72); selected: `--bg-raised` plus 1 px `--border-strong`, and a filled radio or "In use"; unselected microphone row: `--bg-surface` |
 | Radio | circle 18, 1 px `--text-primary` ring; selected adds a 10 dot |
+| Theme tile | 120 × 136, radius 8, `--bg-raised`; 96 × 72 drawing of the theme 12 from the top, label 18 under it; selected: 1 px `--border-strong` and "✓ Dark". Three in a `radiogroup`, 8 apart. `ui/appearance.ts` |
+| Key list | `dl` rows of body text and a 152 × 32 keycap that is not a button, 10 apart (Settings, Keyboard) |
 
 ## Audio controls
 
@@ -58,7 +60,8 @@ The hero control on the Simple view: a 300 circle in `--bg-surface` holding the 
 | Component | Spec |
 | --- | --- |
 | Bottom bar | 928 × 84, radius 12, `--bg-surface`, 16 padding |
-| Card / panel | radius 12, `--bg-surface`; `title` heading above it in Settings |
+| Card / panel | radius 12, `--bg-surface`; `title` heading 11 above it in Settings, 28 under the title bar |
+| High contrast outline | 1 px `--border-strong` inside each filled control that is not selectable (`box-shadow: inset`), so nothing moves and the focus ring stays. Not on tiles or rows that can be selected |
 | Dialog | 360 wide, radius 12, `--bg-raised`, 24 padding; `title` question, `--text-secondary` consequence; buttons 96 × 40 right: Cancel (`--bg-surface`), confirm (primary). Modal over a `--bg-canvas` backdrop at 70% |
 | Tray popup | 320 × 420, radius 12, `--bg-surface`; inverted 288 × 72 noise card (`--bg-raised` and `--text-disabled` dots while off) with the 19-dot mesh at 40; Mute and Bypass 138 × 40; input level; preset rows h 32, radius 8, in use `--bg-raised` with check; divider; Open Hushy, Quit (`--text-secondary`). `ui/tray.html` |
 | Setup step | three 20 × 4 progress marks (two without the cable step) and "Step n of 3", centered headline and sentence, 600 wide content, Back (112 × 40) bottom left, primary bottom right (160 × 40). `ui/setup.ts` |

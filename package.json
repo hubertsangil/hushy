@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/contrast.mjs && tsc --noEmit && vite build",
+    "contrast": "node scripts/contrast.mjs --all",
     "tauri": "tauri"
   },
   "repository": {
