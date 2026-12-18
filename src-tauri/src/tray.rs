@@ -255,10 +255,16 @@ fn toggle_popup(app: &AppHandle, cursor: PhysicalPosition<f64>) {
     let _ = popup.set_focus();
 }
 
+/// Both windows share one WebView2, so they must be given the same arguments (this
+/// is also in tauri.conf.json). The first two are Tauri's own defaults; the last lets
+/// the pages play the sound of a global hotkey, which no click ever came before.
+#[cfg(windows)]
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
 /// Builds the popup, hidden, with its page loading. Hidden, not closed, when it
 /// loses the focus, so that the next click shows it at once.
 fn build_popup(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
-    let popup = WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("tray.html".into()))
+    let builder = WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("tray.html".into()))
         .title("Hushy")
         .inner_size(POPUP_SIZE.0, POPUP_SIZE.1)
         .resizable(false)
@@ -269,8 +275,10 @@ fn build_popup(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
         .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible(false)
-        .build()?;
+        .visible(false);
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(BROWSER_ARGS);
+    let popup = builder.build()?;
     let (handle, window) = (app.clone(), popup.clone());
     popup.on_window_event(move |event| {
         if let WindowEvent::Focused(false) = event {

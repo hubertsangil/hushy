@@ -1,4 +1,5 @@
 import { duration, glider } from "./glide";
+import { play, scrubber } from "./sound";
 
 export interface FaderOptions {
   name: string;
@@ -61,10 +62,20 @@ export function fader(root: HTMLElement, options: FaderOptions) {
     root.classList.toggle("off", off);
   }
 
+  const scrub = scrubber();
+  /** What a change sounds like: a soft scratch along the range, a tick through the default, a knock at an end. */
+  function cue(before: number, now: number, travel: boolean) {
+    if (travel) return play("reset");
+    if ((before < initial && now >= initial) || (before > initial && now <= initial)) return play("detent");
+    if ((now === min || now === max) && before !== now) return play("edge");
+    scrub((now - min) / (max - min));
+  }
+
   function set(next: number, travel = false) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
     if (clamped === value) return;
     const from = shown;
+    cue(value, clamped, travel);
     value = clamped;
     if (travel) {
       // The engine has the value now; the thumb and the number follow.
@@ -92,7 +103,9 @@ export function fader(root: HTMLElement, options: FaderOptions) {
     glide.cancel();
     shown = value;
     track.setPointerCapture(event.pointerId);
+    track.classList.add("pointing");
     track.focus();
+    play("grab");
     drag = event.clientY;
     if (!event.shiftKey && event.target !== thumb) set(snap(at(event.clientY), step));
   });
@@ -110,6 +123,7 @@ export function fader(root: HTMLElement, options: FaderOptions) {
     set(value - Math.sign(event.deltaY || event.deltaX) * (event.shiftKey ? fine : step));
   });
   track.addEventListener("keydown", (event) => {
+    track.classList.remove("pointing");
     const by = event.shiftKey ? fine : step;
     const moves: Record<string, number> = {
       ArrowUp: value + by,

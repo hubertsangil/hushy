@@ -2,6 +2,7 @@
 // settings logic of its own. It closes when it loses the focus.
 // First, so the browser preview has its stand-in engine before anything asks it.
 import "./dev-engine";
+import { cueState } from "./sound";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
@@ -51,7 +52,15 @@ async function send(command: Command) {
 const CHECK = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.5 3.5L13 5" /></svg>`;
 
 function render(state: State) {
+  const before = current;
   current = state;
+  // A change nobody pressed for, such as a global hotkey, still gets its sound.
+  if (before) {
+    if (before.noise !== state.noise) cueState(state.noise ? "power-on" : "power-off");
+    else if (before.mute !== state.mute) cueState(state.mute ? "on" : "off");
+    else if (before.bypass !== state.bypass) cueState(state.bypass ? "on" : "off");
+    else if (before.preset !== state.preset) cueState("select");
+  }
   // The theme of the window, also in the popup.
   applyAppearance(state.appearance);
   const preset = state.presets.find((p) => p.id === state.preset);

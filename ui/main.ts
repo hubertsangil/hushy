@@ -8,10 +8,12 @@ import "./app.css";
 import { appearancePage, applyAppearance, type Appearance, type AppearanceCommand } from "./appearance";
 import { clipView, type Clip, type ClipCommand } from "./clip";
 import { dropdown, type Option } from "./dropdown";
+import { cueState } from "./sound";
 import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
 import { hotkeyRows, hotkeyText, type HotkeyCommand, type HotkeyState } from "./hotkeys";
 import { field } from "./field";
+import { meshMotion } from "./mesh";
 import { meter, type Reading } from "./meter";
 import { presetRows, type PresetCommand } from "./presets";
 import { setupView as setupGuide, type SetupState } from "./setup";
@@ -78,12 +80,12 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.qu
 const headline = $("#headline");
 const detail = $("#detail");
 const mesh = $<HTMLButtonElement>("#mesh");
+const meshMoves = meshMotion(mesh.querySelector<SVGSVGElement>(".dots")!, () => current?.appearance.reduce_motion ?? false);
 const setupCable = $<HTMLButtonElement>("#setup-cable");
-const otherApps = $("#other-apps");
 const mute = $<HTMLButtonElement>("#mute");
 const bypass = $<HTMLButtonElement>("#bypass");
 const presetProblem = $("#preset-problem");
-const nextHint = $("#next-hint");
+const presetSlot = $(".status-preset");
 let current: State | null = null;
 /** Why the voice is too loud, while it is. */
 let tooLoud: string | null = null;
@@ -116,8 +118,12 @@ const refresh = () => send({ type: "refresh" });
 const showInput = dropdown($("#input"), "Microphone", refresh, (id) =>
   void send({ type: "select_input", value: id }),
 );
-const showOutput = dropdown($("#output"), "Output device", refresh, (id) =>
-  void send({ type: "select_output", value: id }),
+const showOutput = dropdown(
+  $("#output"),
+  "Output device",
+  refresh,
+  (id) => void send({ type: "select_output", value: id }),
+  "Apps listen to the virtual cable. In your apps, choose CABLE Output as the microphone.",
 );
 const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
   void send({ type: "select_preset", value: id }),
@@ -130,18 +136,24 @@ const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#dele
 );
 
 function render(state: State) {
+  const before = current;
   current = state;
+  // A change nobody pressed for, such as a global hotkey, still gets its sound.
+  if (before) {
+    if (before.noise !== state.noise) cueState(state.noise ? "power-on" : "power-off");
+    else if (before.mute !== state.mute) cueState(state.mute ? "on" : "off");
+    else if (before.bypass !== state.bypass) cueState(state.bypass ? "on" : "off");
+    else if (before.preset !== state.preset) cueState("select");
+  }
   applyAppearance(state.appearance);
   showAppearance(state.appearance);
   showInput({ options: state.inputs, selected: state.input });
   showOutput({ options: state.outputs, selected: state.output });
   const preset = state.presets.find((p) => p.id === state.preset) ?? null;
-  showPreset({ options: state.presets, selected: preset });
+  const nextKeys = hotkeyText(state.hotkeys, "next_preset");
+  showPreset({ options: state.presets, selected: preset, hint: nextKeys ? `${nextKeys} for next` : null });
   showPresetRows({ presets: state.presets, preset: state.preset });
   showHotkeys(state);
-  const nextKeys = hotkeyText(state.hotkeys, "next_preset");
-  nextHint.hidden = nextKeys === null;
-  nextHint.textContent = nextKeys ? `${nextKeys} for next` : "";
   $("#export-preset").setAttribute("aria-label", preset ? `Export ${preset.name}` : "Export");
   presetProblem.hidden = state.preset_problem === null;
   presetProblem.textContent = state.preset_problem ? `! ${state.preset_problem}` : "";
@@ -151,11 +163,15 @@ function render(state: State) {
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
   mesh.classList.toggle("muted", state.mute);
+  // Muted wins over bypass, as it does for the sound and the tray icon.
+  mesh.classList.toggle("bypass", state.bypass && !state.mute);
+  meshMoves.mode(lit ? "lit" : state.status === "failed" ? "apart" : "still");
   renderAdvanced(state, text);
   showSwitch(mute, state.mute, "Mute", "Muted");
   showSwitch(bypass, state.bypass, "Bypass", "Bypassed");
   setupCable.hidden = state.cable !== null;
-  otherApps.hidden = !(state.default_mic && state.status === "running");
+  // The action takes the preset's place under the status.
+  presetSlot.hidden = state.cable === null;
   setup.render(state);
   showClip(state);
 }
@@ -450,9 +466,8 @@ async function updateMeters() {
     $("#peak").textContent = peak.db > -120 ? `${Math.round(peak.db) || 0} dB` : "–";
     const latency = running && meters.latency_ms > 0 ? `${Math.round(meters.latency_ms)} ms` : "–";
     $("#latency").textContent = latency;
-    // The mesh follows the voice: dim in silence, full from -18 dB up.
-    const glow = Math.min(1, Math.max(0, (input.db + 60) / 42));
-    mesh.style.setProperty("--mesh-glow", String(0.45 + 0.55 * glow));
+    // The mesh follows the voice, and its outer ring the noise taken away.
+    meshMoves.level(input.db, running ? meters.removed_db : 0);
     // Lowering the gain cannot help a microphone that clips by itself.
     const loud = input.clipping
       ? "Your microphone is too loud. Lower its level in your sound settings"
@@ -491,18 +506,18 @@ let subView: HTMLElement | null = null;
 
 /**
  * The selectors and switches are the same elements in both views, moved over.
- * The output is chosen in Settings, and also in the Advanced view's Output strip.
+ * Microphone and output are in the Simple view's bottom bar and the Advanced
+ * view's top bar; the preset sits under the status in Simple.
  */
 function arrange() {
   const [input, preset, output, switches] = [$("#input"), $("#preset"), $("#output"), $(".switches")];
   if (advanced) {
-    $(".top-bar").prepend(input, preset);
+    $(".top-bar").prepend(input, output, preset);
     $(".top-bar").append(switches);
   } else {
-    $(".bottom-bar").append(input, preset, nextHint, switches);
+    presetSlot.append(preset);
+    $(".bottom-bar").append(input, output, switches);
   }
-  if (advanced && subView !== settingsView) $("#send-to").append(output);
-  else $("#settings .general").append(output);
   $("#show-simple").setAttribute("aria-pressed", String(!advanced));
   $("#show-advanced").setAttribute("aria-pressed", String(advanced));
 }

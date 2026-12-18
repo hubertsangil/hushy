@@ -2,6 +2,8 @@
 
 Sizes in px. Variable names are from `tokens.css`. Image names are in `screens/`.
 
+States: every component below also has hover and pressed states, which are not in the images. They are one shared rule (a fill moves toward its text color by `--state-hover` / `--state-press`; draggable shapes grow), described in `SKILL.md` under "Choices so far". Do not give a new component its own.
+
 ## Buttons and switches
 
 | Component | Size | Off / default | On / primary | Notes |

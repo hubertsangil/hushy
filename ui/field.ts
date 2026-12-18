@@ -1,4 +1,5 @@
 import { duration, glider } from "./glide";
+import { play } from "./sound";
 
 export interface FieldOptions {
   name: string;
@@ -40,6 +41,7 @@ export function field(root: HTMLElement, options: FieldOptions) {
   function set(next: number, travel = false) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
     if (clamped === value) return draw();
+    if (travel) play("reset");
     const from = value;
     value = clamped;
     glide.cancel();
@@ -65,8 +67,14 @@ export function field(root: HTMLElement, options: FieldOptions) {
     if (input.value === format(value)) return;
     // A comma is a decimal point in many places.
     const typed = parseFloat(input.value.replace(",", "."));
-    if (Number.isFinite(typed)) set(typed);
-    else draw();
+    if (Number.isFinite(typed)) {
+      const before = value;
+      set(typed);
+      if (value !== before) play("confirm");
+    } else {
+      play("deny");
+      draw();
+    }
   }
 
   const wholeSelected = () => input.selectionStart === 0 && input.selectionEnd === input.value.length;
@@ -78,11 +86,13 @@ export function field(root: HTMLElement, options: FieldOptions) {
   });
   root.addEventListener("wheel", (event) => {
     event.preventDefault();
+    play("step");
     set(value - Math.sign(event.deltaY || event.deltaX) * (event.shiftKey ? fine : step));
     input.select();
   });
   input.addEventListener("keydown", (event) => {
     const by = event.shiftKey ? fine : step;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "PageUp" || event.key === "PageDown") play("step");
     if (event.key === "ArrowUp") set(value + by);
     else if (event.key === "ArrowDown") set(value - by);
     else if (event.key === "PageUp") set(value + step * 10);
