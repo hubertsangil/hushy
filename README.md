@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.svg">
-    <img alt="Hushy. Set up your microphone once." src="docs/media/banner-light.svg" width="100%">
+    <img alt="Hushy. Microphone setup made simple. Built for Windows and macOS." src="docs/media/banner-light.svg" width="100%">
   </picture>
 </p>
 
