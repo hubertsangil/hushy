@@ -861,8 +861,7 @@ impl Engine {
 
     fn cable_mic(&self) -> Option<String> {
         let mut mics = self.state.inputs.iter();
-        mics.find(|d| d.name.starts_with("CABLE Output"))
-            .map(|d| d.id.clone())
+        mics.find(|d| is_cable_mic(d)).map(|d| d.id.clone())
     }
 
     fn take_default_mic(&mut self) {
@@ -883,9 +882,12 @@ impl Engine {
             },
         );
         if taken.is_err() {
-            self.state.warning = Some(
-                "Could not change the default microphone. Choose CABLE Output in your apps".into(),
-            );
+            let name = (self.state.inputs.iter())
+                .find(|d| d.id == cable)
+                .map_or("CABLE Output", |d| d.name.as_str());
+            self.state.warning = Some(format!(
+                "Could not change the default microphone. Choose {name} in your apps"
+            ));
         }
     }
 

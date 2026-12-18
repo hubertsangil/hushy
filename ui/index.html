@@ -159,7 +159,7 @@
               <svg id="cable-icon" class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
               <span id="cable-status"></span>
             </h2>
-            <ol class="steps">
+            <ol id="cable-steps" class="steps">
               <li class="type-label"><span class="step-number type-caption" aria-hidden="true">1</span>Download VB-CABLE from vb-audio.com.</li>
               <li class="type-label"><span class="step-number type-caption" aria-hidden="true">2</span>Run the installer as administrator.</li>
               <li class="type-label"><span class="step-number type-caption" aria-hidden="true">3</span>Restart the computer if Windows asks.</li>
@@ -169,7 +169,8 @@
               <button type="button" id="check" class="button type-label">Check again</button>
             </div>
           </section>
-          <p class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com). On macOS, this step uses BlackHole.</p>
+          <p id="cable-problem" class="setup-note type-body" aria-live="polite" hidden></p>
+          <p id="cable-credit" class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com).</p>
         </section>
         <section id="step-ready" class="setup-step ready" data-sound-show="done" aria-labelledby="ready-heading" hidden>
           <div id="ready-mesh" class="ready-mesh" aria-hidden="true"></div>

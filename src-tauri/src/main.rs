@@ -3,6 +3,9 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// Runs only on macOS; built everywhere so that its checks compile and test.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod blackhole;
 mod hotkeys;
 mod tray;
 
@@ -223,8 +226,29 @@ fn input_levels(engine: tauri::State<Mutex<Engine>>) -> Vec<InputLevel> {
     engine.lock().unwrap().input_levels()
 }
 
-/// Opens the virtual cable's download page in the browser. Hushy itself
-/// never goes online.
+/// Downloads and installs BlackHole, the virtual cable on macOS, telling
+/// `progress` each stage. The only time Hushy goes online, and only at the
+/// user's click in Setup. The watch loop then finds the new device.
+#[tauri::command]
+async fn install_cable(
+    progress: tauri::ipc::Channel<blackhole::Progress>,
+) -> Result<(), blackhole::Failure> {
+    #[cfg(target_os = "macos")]
+    {
+        let install = move || blackhole::install(|stage| drop(progress.send(stage)));
+        tauri::async_runtime::spawn_blocking(install)
+            .await
+            .map_err(|error| blackhole::Failure::Failed(error.to_string()))?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        drop(progress);
+        Err(blackhole::Failure::Failed("Only macOS installs BlackHole".into()))
+    }
+}
+
+/// Opens the virtual cable's download page in the browser: VB-CABLE's on
+/// Windows, where Hushy does not download it itself.
 #[tauri::command]
 fn open_cable_download() -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -336,6 +360,7 @@ fn main() {
             export_preset,
             import_preset,
             open_cable_download,
+            install_cable,
             open_hushy,
             quit,
             start_with_computer,
