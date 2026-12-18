@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
@@ -11,16 +10,10 @@ import { fader } from "./fader";
 import { field } from "./field";
 import { meter, type Reading } from "./meter";
 import { presetRows, type PresetCommand } from "./presets";
+import { describe, type StatusState } from "./status";
 
 /** Mirrors the engine's `State`. */
-interface State {
-  inputs: Option[];
-  outputs: Option[];
-  input: Option | null;
-  output: Option | null;
-  status: "idle" | "running" | "failed";
-  warning: string | null;
-  noise: boolean;
+interface State extends StatusState {
   strength: number;
   gain_db: number;
   gain_on: boolean;
@@ -38,9 +31,6 @@ interface State {
   limiter_on: boolean;
   limiter: { ceiling_db: number; release_ms: number };
   tone_curve: number[];
-  mute: boolean;
-  bypass: boolean;
-  cable: Option | null;
   default_mic: boolean;
   presets: Option[];
   preset: string | null;
@@ -127,39 +117,6 @@ const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#dele
   void send(command),
 );
 
-/** The status headline and sentence, and whether the mesh shows noise cancelling at work. */
-function describe(state: State): { text: [string, string]; lit: boolean } {
-  const { inputs, outputs, input, output, status, warning, noise, cable } = state;
-  const missing = (device: Option | null, present: Option[]) =>
-    device !== null && !present.some((d) => d.id === device.id);
-  const dim = (text: [string, string]) => ({ text, lit: false });
-
-  if (status === "failed") {
-    if (missing(input, inputs)) {
-      return dim(["Microphone disconnected", `! Reconnect ${input!.name}, or choose another one below`]);
-    }
-    if (missing(output, outputs)) {
-      return dim(["Output disconnected", `! Reconnect ${output!.name}, or choose another one in Settings`]);
-    }
-    return dim(["Audio could not start", `! ${warning}. Choose another device below`]);
-  }
-  if (!cable) return dim(["Virtual cable not found", "Apps cannot hear Hushy until you add it"]);
-  if (status === "idle") {
-    if (input) return dim(["Choose an output", "Pick where the sound goes in Settings to start audio"]);
-    if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
-    return dim(["Choose your devices", "Pick a microphone below and an output in Settings"]);
-  }
-  const [title, sentence] = state.mute
-    ? ["Microphone muted", "Apps hear silence. Click Muted to unmute"]
-    : state.bypass
-      ? ["Bypass on", "Apps hear your raw microphone. Click Bypassed to return"]
-      : noise
-        ? ["Noise cancelling on", "Click the mesh to turn it off"]
-        : ["Noise cancelling off", "Click the mesh to turn it on"];
-  const trouble = warning ?? tooLoud;
-  return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise && !state.mute && !state.bypass };
-}
-
 function render(state: State) {
   current = state;
   showInput({ options: state.inputs, selected: state.input });
@@ -170,7 +127,7 @@ function render(state: State) {
   $("#export-preset").setAttribute("aria-label", preset ? `Export ${preset.name}` : "Export");
   presetProblem.hidden = state.preset_problem === null;
   presetProblem.textContent = state.preset_problem ? `! ${state.preset_problem}` : "";
-  const { text, lit } = describe(state);
+  const { text, lit } = describe(state, tooLoud);
   [headline.textContent, detail.textContent] = text;
   detail.classList.toggle("warning", text[1].startsWith("!"));
   mesh.setAttribute("aria-pressed", String(state.noise));
@@ -565,7 +522,26 @@ function showSubView(view: HTMLElement | null, name = "") {
 
 const showSetup = (open: boolean) => showSubView(open ? setupView : null, "Setup");
 
-openSettings.addEventListener("click", () => showSubView(settingsView, "Settings"));
+openSettings.addEventListener("click", () => {
+  showSubView(settingsView, "Settings");
+  // Asked each time, as the user can also change it in the system's settings.
+  void invoke<boolean>("start_with_computer").then(showAutostart, showAutostartProblem);
+});
+
+const autostart = $<HTMLButtonElement>("#autostart");
+const autostartProblem = $("#autostart-problem");
+function showAutostart(on: boolean) {
+  autostart.setAttribute("aria-checked", String(on));
+  autostartProblem.hidden = true;
+}
+function showAutostartProblem(error: unknown) {
+  autostartProblem.hidden = false;
+  autostartProblem.textContent = `! Could not change this: ${error}`;
+}
+autostart.addEventListener("click", () => {
+  const on = autostart.getAttribute("aria-checked") !== "true";
+  void invoke<boolean>("set_start_with_computer", { on }).then(showAutostart, showAutostartProblem);
+});
 openTest.addEventListener("click", () => showSubView(testView, "Test"));
 $("#new-preset").addEventListener("click", () => void send({ type: "create_preset" }));
 $("#import-preset").addEventListener("click", async () => render(await invoke<State>("import_preset")));
@@ -596,11 +572,15 @@ setInterval(async () => {
 $("#download").addEventListener("click", () => void invoke("open_cable_download"));
 $("#check").addEventListener("click", () => void refresh());
 
-const appWindow = getCurrentWindow();
+const appWindow = getCurrentWebviewWindow();
 $("#minimize").addEventListener("click", () => void appWindow.minimize());
+// Closing the window keeps the audio running: Hushy stays in the tray.
 $("#close").addEventListener("click", () => void appWindow.close());
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-// What the engine changed on its own: a device gone or back, a restart.
-void listen<State>("state", (event) => render(event.payload));
+// What changed elsewhere: a device gone or back, a restart, or the tray popup.
+// A change of this window's own is ahead of it, and renders when it returns.
+void appWindow.listen<State>("state", (event) => {
+  if (!sending) render(event.payload);
+});
 void invoke<State>("state").then(render);

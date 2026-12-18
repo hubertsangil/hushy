@@ -150,6 +150,20 @@ pub enum Status {
     Failed,
 }
 
+/// What the tray or menu bar icon shows. Only one shows at a time: an error
+/// first, since apps then hear nothing from Hushy whatever else is on, then
+/// muted, which wins over bypass as it does for the sound, then bypass.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrayIcon {
+    On,
+    Muted,
+    Bypass,
+    /// No audio runs, or no virtual cable carries it to other apps.
+    #[default]
+    Error,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
 pub struct State {
     pub inputs: Vec<Device>,
@@ -206,6 +220,8 @@ pub struct State {
     pub clip_processed: bool,
     /// Why the clip could not be recorded or played, until the next clip command.
     pub clip_problem: Option<String>,
+    /// What the tray icon shows.
+    pub tray: TrayIcon,
 }
 
 /// The test clip, kept in memory only.
@@ -656,6 +672,7 @@ impl Engine {
         state.eq_curve = eq::curve(&[&state.eq[..], &tones[..]].concat(), self.rate);
         state.clip = self.clip_state();
         state.clip_processed = self.clip_processed;
+        state.tray = tray_icon(&state);
         state
     }
 
@@ -1046,6 +1063,18 @@ pub fn restore_default_mic(devices: impl Devices + 'static, settings_dir: impl I
     let mut engine = Engine::unstarted(devices, settings_dir.into());
     engine.list_devices();
     engine.restore_default_mic();
+}
+
+fn tray_icon(state: &State) -> TrayIcon {
+    if state.status != Status::Running || state.cable.is_none() {
+        TrayIcon::Error
+    } else if state.mute {
+        TrayIcon::Muted
+    } else if state.bypass {
+        TrayIcon::Bypass
+    } else {
+        TrayIcon::On
+    }
 }
 
 fn strength_in_range(percent: f32) -> f32 {

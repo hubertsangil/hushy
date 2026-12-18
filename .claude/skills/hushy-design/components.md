@@ -60,9 +60,9 @@ The hero control on the Simple view: a 300 circle in `--bg-surface` holding the 
 | Bottom bar | 928 × 84, radius 12, `--bg-surface`, 16 padding |
 | Card / panel | radius 12, `--bg-surface`; `title` heading above it in Settings |
 | Dialog | 360 wide, radius 12, `--bg-raised`, 24 padding; `title` question, `--text-secondary` consequence; buttons 96 × 40 right: Cancel (`--bg-surface`), confirm (primary). Modal over a `--bg-canvas` backdrop at 70% |
-| Tray popup | 320 × 420, radius 12, `--bg-surface`; inverted 288 × 72 noise card; Mute and Bypass 138 × 40; input level; preset rows h 32 with check; divider; Open Hushy, Quit |
+| Tray popup | 320 × 420, radius 12, `--bg-surface`; inverted 288 × 72 noise card (`--bg-raised` and `--text-disabled` dots while off) with the 19-dot mesh at 40; Mute and Bypass 138 × 40; input level; preset rows h 32, radius 8, in use `--bg-raised` with check; divider; Open Hushy, Quit (`--text-secondary`). `ui/tray.html` |
 | Setup step | three 20 × 4 progress marks and "Step n of 3", centered headline and sentence, 600 wide content, Back bottom left, primary bottom right (160 × 40) |
 
 ## Tray icon
 
-7-dot mesh from `brand/kit/tray/` for **on**. Muted adds a slash, bypass draws the dots as outlines, error adds a `!` badge (`tray-icons.png`). The brand kit holds only the **on** drawing; the other three still need exporting.
+Mesh from `brand/kit/tray/` (7 dots under 32 px, 19 from 32 px): `tray-<color>-<size>.png` for **on**, `tray-<color>-<state>-<size>.png` for **muted** (slash with a gap around it), **bypass** (dots as rings) and **error** (`!` badge with a gap, bottom right), as in `tray-icons.png`. Sizes 16, 20, 24, 32, 44; the app picks the smallest at least 16 × the display scale, and 44 on macOS. Made by `python brand/kit.py tray`.
