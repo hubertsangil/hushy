@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "macOS": {
+      "entitlements": "macos/entitlements.plist",
+      "hardenedRuntime": true,
+      "dmg": {
+        "background": "macos/dmg-background.png",
+        "windowSize": { "width": 660, "height": 400 },
+        "windowPosition": { "x": 200, "y": 120 },
+        "appPosition": { "x": 170, "y": 224 },
+        "applicationFolderPosition": { "x": 490, "y": 224 }
+      }
+    }
+  }
+}
