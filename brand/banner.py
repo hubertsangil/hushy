@@ -2,7 +2,8 @@
 
     python brand/banner.py
 
-Writes docs/media/banner-dark.svg and docs/media/banner-light.svg. The README
+Writes docs/media/banner-dark.svg and docs/media/banner-light.svg, and
+docs/media/social-preview.svg (render it to a 1280 x 640 PNG to upload to GitHub). The README
 shows the right one for the reader's theme.
 
 The look follows the Hushy design system: the canvas, text and secondary text
@@ -114,12 +115,34 @@ def banner(theme):
 """
 
 
+def social():
+    """The 1280 x 640 image GitHub shows when the repository is shared (dark theme)."""
+    c = THEMES["dark"]
+    w, h, lock_h = 1280, 640, 190
+    box, inner = lockup(f"lockup-horizontal-{c['lockup']}.svg")
+    _, _, vw, vh = (float(v) for v in box.split())
+    lock_w = lock_h * vw / vh
+    slogan, sw = text_path(" ".join(LINES), 48, 500, tracking_em=-0.02)
+    sub, bw = text_path(SUBLINE, 26, 400)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="t">
+  <title id="t">Hushy. {" ".join(LINES)}. {SUBLINE}.</title>
+  <rect width="{w}" height="{h}" fill="{c['canvas']}"/>
+  <svg x="{(w - lock_w) / 2:.2f}" y="150" width="{lock_w:.2f}" height="{lock_h}" viewBox="{box}" fill="{c['text']}">{inner}</svg>
+  <g transform="translate({(w - sw) / 2:.2f} 438)" fill="{c['text']}">{slogan}</g>
+  <g transform="translate({(w - bw) / 2:.2f} 492)" fill="{c['secondary']}">{sub}</g>
+</svg>
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for theme in THEMES:
         path = OUT / f"banner-{theme}.svg"
         path.write_text(banner(theme), encoding="utf-8")
         print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size // 1024} KB)")
+    path = OUT / "social-preview.svg"
+    path.write_text(social(), encoding="utf-8")
+    print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size // 1024} KB)")
 
 
 if __name__ == "__main__":
