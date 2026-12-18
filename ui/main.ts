@@ -21,6 +21,7 @@ import { setupView as setupGuide, type SetupState } from "./setup";
 import { describe, type StatusState } from "./status";
 import { reduced } from "./glide";
 import { clearSuccess, succeed } from "./success";
+import { playSplash } from "./splash";
 
 /** Mirrors the engine's `State`. */
 interface State extends StatusState, HotkeyState, SetupState {
@@ -77,6 +78,9 @@ type Command =
   | AppearanceCommand
   | { type: "listen_to_inputs"; value: boolean }
   | { type: "refresh" };
+
+// First thing on screen, before the engine answers.
+playSplash();
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 

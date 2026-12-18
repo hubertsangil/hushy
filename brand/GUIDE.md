@@ -18,6 +18,10 @@ Always the `full` drawing (37 dots), at every size and in every place: app icon,
 | README and documents | `kit/svg/lockup-horizontal-*.svg` |
 | Narrow or square spaces | `kit/svg/lockup-stacked-*.svg` |
 
+## Motion
+
+`motion/` holds the animated logo as Lottie JSON: `hushy-wave-*` is the one the app shows at start (see `.claude/skills/hushy-design`), `hushy-splash-*` (Hush) and `hushy-echo-*` (Echo) are alternatives for marketing. `-white` is for dark backgrounds, `-black` for light. Rebuild with `node motion/build-lottie.mjs`; it reads `kit/svg/lockup-horizontal-white.svg`, so the mark and wordmark stay the real drawing. Play it with lottie-web (SVG renderer); all of them end on the exact lockup.
+
 ## Rules
 
 - **Color:** black on light backgrounds, white on dark backgrounds. No other colors, gradients or shadows.
