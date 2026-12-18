@@ -7,13 +7,14 @@ import { clipView, type Clip, type ClipCommand } from "./clip";
 import { dropdown, type Option } from "./dropdown";
 import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
+import { hotkeyRows, hotkeyText, type HotkeyCommand, type HotkeyState } from "./hotkeys";
 import { field } from "./field";
 import { meter, type Reading } from "./meter";
 import { presetRows, type PresetCommand } from "./presets";
 import { describe, type StatusState } from "./status";
 
 /** Mirrors the engine's `State`. */
-interface State extends StatusState {
+interface State extends StatusState, HotkeyState {
   strength: number;
   gain_db: number;
   gain_on: boolean;
@@ -62,6 +63,7 @@ type Command =
   | EqCommand
   | PresetCommand
   | ClipCommand
+  | HotkeyCommand
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -74,6 +76,7 @@ const otherApps = $("#other-apps");
 const mute = $<HTMLButtonElement>("#mute");
 const bypass = $<HTMLButtonElement>("#bypass");
 const presetProblem = $("#preset-problem");
+const nextHint = $("#next-hint");
 let current: State | null = null;
 /** Why the voice is too loud, while it is. */
 let tooLoud: string | null = null;
@@ -90,7 +93,7 @@ function send(command: Command) {
       ? `band ${command.value.index}`
       : command.type === "reset_band"
         ? `band ${command.value}`
-        : command.type.endsWith("_preset")
+        : command.type.endsWith("_preset") || command.type.endsWith("_hotkey")
           ? JSON.stringify(command)
           : command.type;
   queued.set(kind, command);
@@ -113,6 +116,7 @@ const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
   void send({ type: "select_preset", value: id }),
 );
 const showClip = clipView($("#test"), (command) => void send(command));
+const showHotkeys = hotkeyRows($("#hotkey-rows"), $("#hotkey-problem"), (command) => void send(command));
 const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
   void send(command),
 );
@@ -124,6 +128,10 @@ function render(state: State) {
   const preset = state.presets.find((p) => p.id === state.preset) ?? null;
   showPreset({ options: state.presets, selected: preset });
   showPresetRows({ presets: state.presets, preset: state.preset });
+  showHotkeys(state);
+  const nextKeys = hotkeyText(state.hotkeys, "next_preset");
+  nextHint.hidden = nextKeys === null;
+  nextHint.textContent = nextKeys ? `${nextKeys} for next` : "";
   $("#export-preset").setAttribute("aria-label", preset ? `Export ${preset.name}` : "Export");
   presetProblem.hidden = state.preset_problem === null;
   presetProblem.textContent = state.preset_problem ? `! ${state.preset_problem}` : "";
@@ -478,10 +486,10 @@ function arrange() {
     $(".top-bar").prepend(input, preset);
     $(".top-bar").append(switches);
   } else {
-    $(".bottom-bar").append(input, preset, switches);
+    $(".bottom-bar").append(input, preset, nextHint, switches);
   }
   if (advanced && subView !== settingsView) $("#send-to").append(output);
-  else $("#settings .panel").append(output);
+  else $("#settings .general").append(output);
   $("#show-simple").setAttribute("aria-pressed", String(!advanced));
   $("#show-advanced").setAttribute("aria-pressed", String(advanced));
 }

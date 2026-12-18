@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod hotkeys;
 mod tray;
 
 use std::sync::Mutex;
@@ -10,7 +11,9 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use hushy_engine::{Command, Devices, Engine, Meters, State, SystemDevices};
-use tauri::{AppHandle, Emitter, EventTarget, Manager, RunEvent, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, EventTarget, Manager, RunEvent, WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -283,6 +286,8 @@ fn main() {
     }
     let started = Instant::now();
     let background = std::env::args().any(|arg| arg == BACKGROUND);
+    let registered = hotkeys::Registered::default();
+    let for_engine = registered.clone();
     tauri::Builder::default()
         // First, so that a second Hushy hands over before it starts any audio:
         // two would fight over the microphone and the cable.
@@ -290,6 +295,7 @@ fn main() {
             open_window_soon(app)
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(hotkeys::plugin(registered))
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 // The installer's hooks.nsh removes the entry by this name.
@@ -298,13 +304,16 @@ fn main() {
                 .build(),
         )
         .setup(move |app| {
-            let engine = Engine::new(SystemDevices, app.path().app_data_dir()?);
+            let mut engine = Engine::new(SystemDevices, app.path().app_data_dir()?);
             let state = engine.state();
             eprintln!(
                 "engine ready: {:?} after {} ms",
                 state.status,
                 started.elapsed().as_millis()
             );
+            // On the main thread, as the hotkey plugin needs.
+            engine.use_hotkeys(hotkeys::SystemHotkeys::new(app.handle(), for_engine));
+            let state = engine.state();
             app.manage(Mutex::new(engine));
             let painter = tray::create(app.handle(), &state)?;
             let (sender, changes) = std::sync::mpsc::channel();
@@ -340,6 +349,18 @@ fn main() {
                 code: None, api, ..
             } => api.prevent_exit(),
             RunEvent::Exit => app.state::<Mutex<Engine>>().lock().unwrap().quit(),
+            // A window closed while recording new keys: the hotkeys act again.
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } if label == MAIN => {
+                let engine = app.state::<Mutex<Engine>>();
+                let mut engine = engine.lock().unwrap();
+                if engine.state().recording_hotkey.is_some() {
+                    engine.send(Command::RecordHotkey(None));
+                }
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => open_window_soon(app),
             _ => {}

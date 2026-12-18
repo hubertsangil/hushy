@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use hushy_engine::{CaptureFn, Command, DefaultMics, Device, Devices, Engine, PlaybackFn, Stream};
+use hushy_engine::{
+    CaptureFn, Command, DefaultMics, Device, Devices, Engine, Hotkeys, PlaybackFn, Stream,
+};
 
 pub const RATE: u32 = 48_000;
 /// 10 ms, the block size the fake devices run at.
@@ -217,6 +219,52 @@ impl Devices for FakeDevices {
             .playbacks
             .insert(id.into(), (rate, fill));
         Ok(stream)
+    }
+}
+
+#[derive(Default)]
+struct Keyboard {
+    registered: Vec<String>,
+    /// Keys another app holds.
+    taken: Vec<String>,
+}
+
+/// A fake system that hands out global hotkeys, which another app can hold.
+#[derive(Clone, Default)]
+pub struct FakeHotkeys(Arc<Mutex<Keyboard>>);
+
+impl FakeHotkeys {
+    /// Makes another app hold these keys.
+    pub fn take(&self, keys: &str) {
+        self.0.lock().unwrap().taken.push(keys.into());
+    }
+
+    /// The other app lets go of the keys.
+    pub fn release(&self, keys: &str) {
+        self.0.lock().unwrap().taken.retain(|k| k != keys);
+    }
+
+    /// The keys Hushy holds, sorted.
+    pub fn registered(&self) -> Vec<String> {
+        let mut keys = self.0.lock().unwrap().registered.clone();
+        keys.sort();
+        keys
+    }
+}
+
+impl Hotkeys for FakeHotkeys {
+    fn register(&mut self, keys: &str) -> Result<(), String> {
+        let mut keyboard = self.0.lock().unwrap();
+        if keyboard.taken.iter().any(|k| k == keys) || keyboard.registered.iter().any(|k| k == keys)
+        {
+            return Err(format!("{keys} is taken"));
+        }
+        keyboard.registered.push(keys.into());
+        Ok(())
+    }
+
+    fn unregister(&mut self, keys: &str) {
+        self.0.lock().unwrap().registered.retain(|k| k != keys);
     }
 }
 
