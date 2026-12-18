@@ -117,13 +117,14 @@ bypass.addEventListener("click", () => {
 $("#open").addEventListener("click", () => void invoke("open_hushy"));
 $("#quit").addEventListener("click", () => void invoke("quit"));
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") void popup.close();
+  if (event.key === "Escape") void popup.hide();
 });
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
 let reading = false;
 setInterval(async () => {
-  if (reading || !current) return;
+  // Nothing to draw while the popup is hidden, which is most of the time.
+  if (reading || !current || document.hidden) return;
   reading = true;
   try {
     const meters = await invoke<{ input: Reading }>("meters");
@@ -138,8 +139,18 @@ void popup.listen<State>("state", (event) => {
   if (!sending) render(event.payload);
 });
 
-void invoke<State>("state").then(async (state) => {
-  render(state);
-  await document.fonts.ready;
-  await invoke("popup_ready");
+// The window lives hidden between clicks, so it is drawn once now and again each
+// time it is shown, in case a change reached it while it was away.
+async function refresh() {
+  try {
+    render(await invoke<State>("state"));
+    presets.scrollTop = 0;
+    presets.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  } catch (error) {
+    console.error(error);
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void refresh();
 });
+void refresh();
