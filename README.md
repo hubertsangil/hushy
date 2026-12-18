@@ -25,13 +25,15 @@ Hushy cleans up your microphone and sends the result to every app that listens. 
 
 ## Why I built Hushy
 
-I built Hushy to remove the friction from microphone setup.
+I initially built Hushy because I, myself, needed a visual interface to tune my microphone audio and toggle noise suppression.
 
-Most apps have their own microphone settings. A call app, a stream app and a recording app each have their own noise filter, their own volume and their own device list. When you change one app, the other apps do not change. You must find the same settings again in each app.
+In our class, most of our coursework required creating video presentations. Most of my classmates recorded videos with background sounds.
 
 The tools that fix this need many steps. You must install a driver, add a virtual cable and tune an equalizer, in the correct order. A mistake in one step can leave you with no sound.
 
-Hushy does this work for you. You pick your microphone one time. Hushy cleans your voice and sends it to every app. You do not open the settings of each app again.
+So I thought of making the whole setup much simpler and with an enjoyable user experience.
+
+You pick your microphone one time. Hushy cleans your voice and sends it to every app. You do not open the settings of each app again.
 
 Hushy follows three rules:
 
