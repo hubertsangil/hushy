@@ -65,8 +65,10 @@ jobs:
       # An unsigned app shows "damaged" on Apple silicon. Fail here instead of in a user's Downloads.
       - name: Check the app is native and signed
         run: |
-          app=target/release/bundle/macos/Hushy.app
-          lipo -archs "$app/Contents/MacOS/hushy" | grep -qx arm64
+          app=$(find target/release/bundle -maxdepth 3 -name '*.app' | head -1)
+          echo "app: $app"
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          lipo -archs "$exe" | grep -qx arm64
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -E "Identifier|Signature|flags"
       - uses: actions/upload-artifact@v4
