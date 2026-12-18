@@ -3,5 +3,7 @@
 /dist
 /src-tauri/gen
 /src-tauri/vbcable
-/inspo/sounds
+/inspo
 .env
+/.claude/skills/earshot
+/.claude/skills/real-sound

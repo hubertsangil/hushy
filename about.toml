@@ -1,0 +1,28 @@
+# Settings for `cargo about`, which lists the license of every Rust crate that
+# goes into the app. `npm run licenses` runs it, and `deny.toml` holds the same list.
+accepted = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "0BSD",
+]
+
+# What the installers carry: the two platforms Hushy is built for.
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+
+# Neither of these ends up in the app.
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
+
+# Hushy's own crates are not third-party.
+private = { ignore = true }

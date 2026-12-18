@@ -23,7 +23,7 @@
         "decorations": false,
         "transparent": true,
         "shadow": false,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI --autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {
@@ -37,6 +37,11 @@
     "shortDescription": "Noise cancelling and voice tuning for your microphone",
     "longDescription": "Hushy cleans up your microphone and sends the result to every app that listens, such as calls, streams and recordings.",
     "homepage": "https://github.com/hubertsangil/hushy",
+    "license": "MIT",
+    "resources": {
+      "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.txt",
+      "../LICENSE": "LICENSE.txt"
+    },
     "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"]
   }
 }

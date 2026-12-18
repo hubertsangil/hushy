@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use hushy_engine::{State, TrayIcon as Shown};
+
+use crate::lock::LockExt;
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -243,7 +245,7 @@ fn toggle_popup(app: &AppHandle, cursor: PhysicalPosition<f64>) {
     }
     // A click on the icon that took the focus from the popup has hidden it
     // already; it must not open again.
-    let closed_at = *app.state::<PopupClosedAt>().0.lock().unwrap();
+    let closed_at = *app.state::<PopupClosedAt>().0.lock_ok();
     if closed_at.is_some_and(|at| at.elapsed() < REOPEN_AFTER) {
         return;
     }
@@ -282,7 +284,7 @@ fn build_popup(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     let (handle, window) = (app.clone(), popup.clone());
     popup.on_window_event(move |event| {
         if let WindowEvent::Focused(false) = event {
-            *handle.state::<PopupClosedAt>().0.lock().unwrap() = Some(Instant::now());
+            *handle.state::<PopupClosedAt>().0.lock_ok() = Some(Instant::now());
             let _ = window.hide();
         }
     });

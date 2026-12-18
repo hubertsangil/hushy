@@ -1,4 +1,4 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { CABLE, MAC } from "./cable";
 import type { Option } from "./dropdown";
 import { hotkeyText, type Hotkey } from "./hotkeys";
@@ -26,13 +26,6 @@ interface InputLevel {
 
 type Step = "microphone" | "cable" | "ready";
 
-/** Mirrors `blackhole::Progress`. */
-type Progress = "downloading" | "installing";
-/** Mirrors `blackhole::Failure`. */
-type Failure = { kind: "cancelled" } | { kind: "failed"; message: string };
-
-/** How long after an install the new device may take to show before Setup says so. */
-const LOAD_WAIT = 5000;
 
 /** The cable's end that apps record from, which is never a microphone to pick. */
 const isCableMic = (mic: Option) => mic.name.startsWith("CABLE Output") || mic.name.startsWith("BlackHole");
@@ -76,16 +69,14 @@ export function setupView(
   const next = $<HTMLButtonElement>("#setup-next");
   $("#ready-mesh").append(mesh.cloneNode(true));
   const download = $<HTMLButtonElement>("#download");
-  const problem = $("#cable-problem");
-  /** What the cable button shows while BlackHole installs, or null. */
-  let installing: Progress | null = null;
+
   /** Whether the cable showed as installed at the last render; null until Setup opens. */
   let hadCable: boolean | null = null;
 
   if (MAC) {
     $("#cable-steps").innerHTML = [
-      "Click Install BlackHole.",
-      "Type your Mac password when macOS asks.",
+      "Download BlackHole 2ch from existential.audio.",
+      "Open the package and install it. macOS asks for your password.",
     ]
       .map(
         (text, i) =>
@@ -93,7 +84,7 @@ export function setupView(
       )
       .join("");
     $("#cable-credit").textContent =
-      "BlackHole is free, open-source software by Existential Audio (GPL-3.0). Hushy downloads it from existential.audio when you click Install.";
+      "BlackHole is free, open-source software by Existential Audio (GPL-3.0). Hushy does not include it.";
   }
 
   let state: SetupState | null = null;
@@ -262,60 +253,10 @@ export function setupView(
       succeed(download, `${cable.name} is installed`);
     }
     hadCable = cable !== null;
-    if (cable) showProblem(null);
-    download.disabled = installing !== null;
-    const label = !MAC
-      ? "Open download page"
-      : installing === "downloading"
-        ? "Downloading…"
-        : installing === "installing"
-          ? "Installing…"
-          : problem.hidden
-            ? "Install BlackHole"
-            : "Try again";
-    // Only the label's text is replaced, so a success check on the button stays.
-    const text = download.firstChild;
-    if (text?.nodeType === Node.TEXT_NODE) text.nodeValue = label;
-    else download.prepend(label);
   }
 
-  function showProblem(text: string | null) {
-    problem.hidden = text === null;
-    problem.textContent = text === null ? "" : `! ${text}`;
-  }
 
-  /** Downloads and installs BlackHole; the watch loop then finds it. */
-  async function install() {
-    const progress = new Channel<Progress>();
-    progress.onmessage = (stage) => {
-      installing = stage;
-      if (state) renderCable(state);
-    };
-    installing = "downloading";
-    showProblem(null);
-    if (state) renderCable(state);
-    try {
-      await invoke("install_cable", { progress });
-      window.setTimeout(() => {
-        if (state && !state.cable) {
-          showProblem("BlackHole is installed, but macOS has not loaded it yet. Restart your Mac if it does not show");
-          renderCable(state);
-        }
-      }, LOAD_WAIT);
-    } catch (error) {
-      const failure = error as Failure;
-      if (failure.kind !== "cancelled") showProblem(failure.kind === "failed" ? failure.message : String(error));
-    } finally {
-      installing = null;
-      if (state) renderCable(state);
-    }
-  }
-
-  download.addEventListener("click", () => {
-    if (MAC) void install();
-    else void invoke("open_cable_download");
-  });
-
+  download.addEventListener("click", () => void invoke("open_cable_download"));
   function renderReady(state: SetupState) {
     const cableMic = state.inputs.find(isCableMic);
     const ready = state.cable !== null;
@@ -377,7 +318,6 @@ export function setupView(
       marked = -1;
       hadCable = null;
       picked = null;
-      if (installing === null) showProblem(null);
       render(state);
       show();
       focusStep();
