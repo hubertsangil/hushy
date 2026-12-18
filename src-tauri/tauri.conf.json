@@ -33,6 +33,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Noise cancelling and voice tuning for your microphone",
+    "longDescription": "Hushy cleans up your microphone and sends the result to every app that listens, such as calls, streams and recordings.",
+    "homepage": "https://github.com/hubertsangil/hushy",
     "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"]
   }
 }
