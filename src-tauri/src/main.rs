@@ -265,6 +265,26 @@ fn open_cable_download() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Opens the system's microphone privacy page, where the user allows Hushy.
+#[tauri::command]
+fn open_microphone_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let (program, url) = (
+        "open",
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+    );
+    #[cfg(target_os = "windows")]
+    let (program, url) = ("explorer", "ms-settings:privacy-microphone");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    return Err("Not available on this system".into());
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    std::process::Command::new(program)
+        .arg(url)
+        .spawn()
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
 /// Lets the engine look after its devices once a second, and tells the tray
 /// and the windows what that changed. The tray icon also follows the taskbar's
 /// theme, which can change at any time.
@@ -361,6 +381,7 @@ fn main() {
             export_preset,
             import_preset,
             open_cable_download,
+            open_microphone_settings,
             install_cable,
             open_hushy,
             quit,

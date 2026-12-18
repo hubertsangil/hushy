@@ -2,6 +2,8 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { CABLE, MAC } from "./cable";
 import type { Option } from "./dropdown";
 import { hotkeyText, type Hotkey } from "./hotkeys";
+import { reduced } from "./glide";
+import { burst, succeed } from "./success";
 
 /** The part of the engine's `State` that Setup shows. */
 export interface SetupState {
@@ -77,6 +79,8 @@ export function setupView(
   const problem = $("#cable-problem");
   /** What the cable button shows while BlackHole installs, or null. */
   let installing: Progress | null = null;
+  /** Whether the cable showed as installed at the last render; null until Setup opens. */
+  let hadCable: boolean | null = null;
 
   if (MAC) {
     $("#cable-steps").innerHTML = [
@@ -128,6 +132,10 @@ export function setupView(
     if (!listening && polling !== null) {
       window.clearInterval(polling);
       polling = null;
+    }
+    if (!listening) {
+      silentSince = null;
+      $("#mic-silent").hidden = true;
     }
     if (state) render(state);
   }
@@ -185,7 +193,10 @@ export function setupView(
   function pick(id: string) {
     picked = id;
     if (state) renderRows(state);
-    rows.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.focus();
+    for (const row of rows.querySelectorAll(".mic-row")) row.classList.remove("picked");
+    const row = rows.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+    row?.classList.add("picked");
+    row?.focus();
   }
 
   rows.addEventListener("keydown", (event) => {
@@ -198,10 +209,24 @@ export function setupView(
     if (to) pick(to.id);
   });
 
+  /** Digital silence from every microphone for this long means no permission. */
+  const SILENT_AFTER = 2500;
+  let silentSince: number | null = null;
+
+  function noteSilence(levels: InputLevel[], now: number) {
+    const silent = levels.length > 0 && levels.every((l) => l.meter.db <= -110);
+    if (!silent) silentSince = null;
+    else silentSince ??= now;
+    $("#mic-silent").hidden = silentSince === null || now - silentSince < SILENT_AFTER;
+  }
+
+  $("#open-privacy").addEventListener("click", () => void invoke("open_microphone_settings"));
+
   async function updateLevels() {
     if (document.hidden) return;
     const levels = await invoke<InputLevel[]>("input_levels");
     const now = performance.now();
+    noteSilence(levels, now);
     const fallen = (FALL * (now - shownAt)) / 1000;
     shownAt = now;
     for (const row of rows.querySelectorAll<HTMLElement>(".mic-row")) {
@@ -220,10 +245,26 @@ export function setupView(
 
   function renderCable({ cable }: SetupState) {
     $("#cable-status").textContent = cable ? `${cable.name} is installed` : `${CABLE.name} is not installed`;
-    $("#cable-icon").innerHTML = cable ? `<path d="m3 8.5 3.5 3.5L13 5" />` : `<path d="m4 4 8 8M12 4l-8 8" />`;
+    const icon = $("#cable-icon");
+    icon.innerHTML = cable
+      ? `<path d="m3 8.5 3.5 3.5L13 5" pathLength="1" />`
+      : `<path d="m4 4 8 8M12 4l-8 8" />`;
+    // The cable just appeared: the check draws itself and dots burst from the
+    // card's icon, the install button shows a check, and screen readers hear it.
+    if (cable && hadCable === false) {
+      icon.classList.remove("arrived");
+      void icon.getBoundingClientRect();
+      icon.classList.add("arrived");
+      $(".card").classList.remove("glow");
+      void $(".card").offsetWidth;
+      $(".card").classList.add("glow");
+      if (!reduced()) burst(icon as unknown as HTMLElement);
+      succeed(download, `${cable.name} is installed`);
+    }
+    hadCable = cable !== null;
     if (cable) showProblem(null);
     download.disabled = installing !== null;
-    download.textContent = !MAC
+    const label = !MAC
       ? "Open download page"
       : installing === "downloading"
         ? "Downloading…"
@@ -232,6 +273,10 @@ export function setupView(
           : problem.hidden
             ? "Install BlackHole"
             : "Try again";
+    // Only the label's text is replaced, so a success check on the button stays.
+    const text = download.firstChild;
+    if (text?.nodeType === Node.TEXT_NODE) text.nodeValue = label;
+    else download.prepend(label);
   }
 
   function showProblem(text: string | null) {
@@ -290,6 +335,12 @@ export function setupView(
       : `Noise cancelling ${now}. Click the mesh to turn it ${change}.`;
   }
 
+  /** Arriving at "You are ready" with the cable in place: dots burst from the mesh. */
+  function celebrate() {
+    if (steps[step] !== "ready" || !state?.cable || reduced()) return;
+    burst($("#ready-mesh"));
+  }
+
   function render(latest: SetupState) {
     state = latest;
     renderRows(latest);
@@ -314,6 +365,7 @@ export function setupView(
     step += 1;
     show();
     focusStep();
+    celebrate();
   });
 
   return {
@@ -323,6 +375,7 @@ export function setupView(
       steps = state.cable ? ["microphone", "ready"] : ["microphone", "cable", "ready"];
       step = 0;
       marked = -1;
+      hadCable = null;
       picked = null;
       if (installing === null) showProblem(null);
       render(state);

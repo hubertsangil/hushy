@@ -3,6 +3,7 @@
 // not available; this only shows them and passes on the keys pressed.
 
 import { play } from "./sound";
+import { succeed } from "./success";
 
 export type HotkeyAction = "noise" | "mute" | "next_preset" | "bypass";
 
@@ -104,6 +105,8 @@ export function hotkeyRows(
   send: (command: HotkeyCommand) => void,
 ): (state: HotkeyState) => void {
   let recording: HotkeyAction | null = null;
+  /** The hotkey whose new keys were just sent, until the engine answers. */
+  let sent: HotkeyAction | null = null;
   const stop = () => {
     if (recording) send({ type: "record_hotkey", value: null });
   };
@@ -135,6 +138,7 @@ export function hotkeyRows(
         event.stopPropagation();
         if (plain && event.key === "Escape") return stop();
         if (MODIFIERS.includes(event.key) || event.repeat) return;
+        sent = action;
         send({ type: "set_hotkey", value: { action, keys: pressed(event) } });
       });
       keycaps.set(action, keycap);
@@ -146,6 +150,8 @@ export function hotkeyRows(
   return (state) => {
     // Recording ended with no problem: the keys were taken.
     if (recording && !state.recording_hotkey && !state.hotkey_problem) play("confirm");
+    const taken = sent !== null && !state.recording_hotkey && !state.hotkey_problem ? sent : null;
+    if (!state.recording_hotkey) sent = null;
     recording = state.recording_hotkey;
     for (const [action, label] of LABELS) {
       const keycap = keycaps.get(action)!;
@@ -154,9 +160,13 @@ export function hotkeyRows(
       const on = recording === action;
       keycap.classList.toggle("recording", on);
       keycap.setAttribute("aria-pressed", String(on));
-      keycap.textContent = on ? "Press new keys…" : keys;
+      // Only the text is replaced, so a success check on the keycap stays.
+      const text = on ? "Press new keys…" : keys;
+      if (keycap.firstChild?.nodeType === Node.TEXT_NODE) keycap.firstChild.nodeValue = text;
+      else keycap.prepend(text);
       keycap.setAttribute("aria-label", on ? `${label}: press new keys, or Esc to keep ${keys}` : `${label}: ${keys}. Change`);
     }
+    if (taken) succeed(keycaps.get(taken)!, `${LABELS.find(([a]) => a === taken)![1]} keys set`, false);
     problem.hidden = state.hotkey_problem === null;
     problem.textContent = state.hotkey_problem ?? "";
   };

@@ -191,6 +191,14 @@ function start() {
           };
         case "input_levels":
           return state.inputs.map((d: { id: string }, i: number) => ({ id: d.id, rate: 48000, meter: { db: level() - i * 12, clipped: false } }));
+        case "install_cable":
+          // The stand-in installs after a moment, so Setup's success can be seen.
+          return new Promise((done) =>
+            setTimeout(() => {
+              state.cable = cable;
+              done(null);
+            }, 1500),
+          );
         case "start_with_computer":
         case "set_start_with_computer":
           return payload?.on ?? false;
