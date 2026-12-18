@@ -253,11 +253,19 @@ fn the_eq_adds_no_delay() {
 
 #[test]
 fn the_eq_works_on_the_voice_after_noise_cancellation() {
-    let speech: Vec<f32> = include_bytes!("fixtures/voice.wav")[44..]
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&b| i16::from_le_bytes(b) as f32 / 65_536.0)
+    // Silence first, so that the equalizer's glide to its new band (20 ms from the
+    // first block) is over before the voice starts. The glide follows the clock, not
+    // the sound, so it would meet the voice at a different place in each of the two
+    // runs compared below, which play the voice 10 ms apart.
+    let silence = std::iter::repeat_n(0.0, BLOCK * 10);
+    let speech: Vec<f32> = silence
+        .chain(
+            include_bytes!("fixtures/voice.wav")[44..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&b| i16::from_le_bytes(b) as f32 / 65_536.0),
+        )
         .collect();
     let shape = band(FilterType::HighShelf, 2000.0, 6.0, 0.71);
     let cleaned = |with_eq: bool| {

@@ -3,10 +3,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// Runs only on macOS; built everywhere so that its checks compile and test.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod blackhole;
 mod hotkeys;
+mod lock;
 mod tray;
 
 use std::sync::Mutex;
@@ -20,6 +18,8 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
+use crate::lock::LockExt;
+
 /// The main window's label, as in tauri.conf.json.
 const MAIN: &str = "main";
 /// Given when the computer starts Hushy: it starts in the tray, without the window.
@@ -27,7 +27,18 @@ const BACKGROUND: &str = "--background";
 
 #[tauri::command]
 fn state(engine: tauri::State<Mutex<Engine>>) -> State {
-    engine.lock().unwrap().state()
+    engine.lock_ok().state()
+}
+
+/// Whether a window may send this command itself. Commands that carry a file
+/// path are not: the page must not choose which file Hushy reads or writes.
+/// Those paths only come from the file dialog, in `export_preset` and
+/// `import_preset`.
+fn from_window(command: &Command) -> bool {
+    !matches!(
+        command,
+        Command::ExportPreset { .. } | Command::ImportPreset(_)
+    )
 }
 
 #[tauri::command]
@@ -37,7 +48,10 @@ fn send(
     engine: tauri::State<Mutex<Engine>>,
     command: Command,
 ) -> State {
-    let mut engine = engine.lock().unwrap();
+    let mut engine = engine.lock_ok();
+    if !from_window(&command) {
+        return engine.state();
+    }
     engine.send(command);
     let state = engine.state();
     changed(&app, &state, Some(window.label()), true);
@@ -163,7 +177,7 @@ async fn export_preset(
     engine: tauri::State<'_, Mutex<Engine>>,
     id: String,
 ) -> Result<Option<State>, String> {
-    let presets = engine.lock().unwrap().state().presets;
+    let presets = engine.lock_ok().state().presets;
     let name = presets.iter().find(|p| p.id == id).map(|p| p.name.clone());
     let picked = window
         .dialog()
@@ -208,7 +222,7 @@ fn send_path(
         return Ok(None);
     };
     let path = picked.into_path().map_err(|error| error.to_string())?;
-    let mut engine = engine.lock().unwrap();
+    let mut engine = engine.lock_ok();
     engine.send(command(path));
     let state = engine.state();
     changed(app, &state, Some(window.label()), true);
@@ -218,38 +232,18 @@ fn send_path(
 /// Asked for 30 times a second by the window and the tray popup while they show.
 #[tauri::command]
 fn meters(engine: tauri::State<Mutex<Engine>>) -> Meters {
-    engine.lock().unwrap().meters()
+    engine.lock_ok().meters()
 }
 
 /// Asked for 30 times a second by Setup while it shows the microphones.
 #[tauri::command]
 fn input_levels(engine: tauri::State<Mutex<Engine>>) -> Vec<InputLevel> {
-    engine.lock().unwrap().input_levels()
-}
-
-/// Downloads and installs BlackHole, the virtual cable on macOS, telling
-/// `progress` each stage. The only time Hushy goes online, and only at the
-/// user's click in Setup. The watch loop then finds the new device.
-#[tauri::command]
-async fn install_cable(
-    progress: tauri::ipc::Channel<blackhole::Progress>,
-) -> Result<(), blackhole::Failure> {
-    #[cfg(target_os = "macos")]
-    {
-        let install = move || blackhole::install(|stage| drop(progress.send(stage)));
-        tauri::async_runtime::spawn_blocking(install)
-            .await
-            .map_err(|error| blackhole::Failure::Failed(error.to_string()))?
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        drop(progress);
-        Err(blackhole::Failure::Failed("Only macOS installs BlackHole".into()))
-    }
+    engine.lock_ok().input_levels()
 }
 
 /// Opens the virtual cable's download page in the browser: VB-CABLE's on
-/// Windows, where Hushy does not download it itself.
+/// Windows and BlackHole's on macOS. Hushy installs neither itself on macOS,
+/// and goes online only through a page the user chose to open.
 #[tauri::command]
 fn open_cable_download() -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -260,6 +254,43 @@ fn open_cable_download() -> Result<(), String> {
     let (program, url) = ("xdg-open", "https://vb-audio.com/Cable/");
     std::process::Command::new(program)
         .arg(url)
+        .spawn()
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
+/// The project page, which the app's About links to.
+const PROJECT_PAGE: &str = "https://github.com/hubertsangil/hushy";
+
+/// Opens the project page in the browser.
+#[tauri::command]
+fn open_project_page() -> Result<(), String> {
+    open_with_system(PROJECT_PAGE)
+}
+
+/// Opens the file of third-party licenses, which the installer puts next to
+/// the app, in whatever opens text files.
+#[tauri::command]
+fn open_licenses(app: AppHandle) -> Result<(), String> {
+    let path = app
+        .path()
+        .resolve("THIRD_PARTY_LICENSES.txt", tauri::path::BaseDirectory::Resource)
+        .map_err(|error| error.to_string())?;
+    // Windows paths from Tauri can carry the `\\?\` prefix, which Explorer does not take.
+    let path = path.to_string_lossy();
+    open_with_system(path.strip_prefix(r"\\?\").unwrap_or(&path))
+}
+
+/// Has the system open a web address or a file in the program the user chose for it.
+fn open_with_system(target: &str) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program)
+        .arg(target)
         .spawn()
         .map(drop)
         .map_err(|error| error.to_string())
@@ -292,7 +323,7 @@ fn watch(app: AppHandle) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
         let engine = app.state::<Mutex<Engine>>();
-        let mut engine = engine.lock().unwrap();
+        let mut engine = engine.lock_ok();
         let before = engine.state();
         engine.send(Command::Watch);
         let after = engine.state();
@@ -381,8 +412,9 @@ fn main() {
             export_preset,
             import_preset,
             open_cable_download,
+            open_project_page,
+            open_licenses,
             open_microphone_settings,
-            install_cable,
             open_hushy,
             quit,
             start_with_computer,
@@ -396,7 +428,7 @@ fn main() {
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
-            RunEvent::Exit => app.state::<Mutex<Engine>>().lock().unwrap().quit(),
+            RunEvent::Exit => app.state::<Mutex<Engine>>().lock_ok().quit(),
             // A window closed while recording new keys: the hotkeys act again.
             // Closed in Setup, it lets go of the microphones it listened to.
             RunEvent::WindowEvent {
@@ -405,7 +437,7 @@ fn main() {
                 ..
             } if label == MAIN => {
                 let engine = app.state::<Mutex<Engine>>();
-                let mut engine = engine.lock().unwrap();
+                let mut engine = engine.lock_ok();
                 if engine.state().recording_hotkey.is_some() {
                     engine.send(Command::RecordHotkey(None));
                 }
@@ -415,4 +447,23 @@ fn main() {
             RunEvent::Reopen { .. } => open_window_soon(app),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_cannot_pick_the_file_a_preset_goes_to_or_comes_from() {
+        let path = std::path::PathBuf::from("anywhere.json");
+        assert!(!from_window(&Command::ImportPreset(path.clone())));
+        assert!(!from_window(&Command::ExportPreset { id: "1".into(), path }));
+    }
+
+    #[test]
+    fn a_window_can_send_the_other_commands() {
+        assert!(from_window(&Command::SetNoise(true)));
+        assert!(from_window(&Command::SelectPreset("1".into())));
+        assert!(from_window(&Command::Watch));
+    }
 }

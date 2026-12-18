@@ -1,5 +1,6 @@
 // First, so the browser preview has its stand-in engine before anything asks it.
 import "./dev-engine";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
@@ -620,6 +621,9 @@ autostart.addEventListener("click", () => {
   const on = autostart.getAttribute("aria-checked") !== "true";
   void invoke<boolean>("set_start_with_computer", { on }).then(showAutostart, showAutostartProblem);
 });
+void getVersion().then((version) => ($("#about-version").textContent = version));
+$("#open-licenses").addEventListener("click", () => void invoke("open_licenses"));
+$("#open-project").addEventListener("click", () => void invoke("open_project_page"));
 openTest.addEventListener("click", () => showSubView(testView, "Test"));
 const presetCount = () => current?.presets.length ?? 0;
 const newPreset = $<HTMLButtonElement>("#new-preset");

@@ -268,13 +268,13 @@ The user must approve the software installations before the work starts. These a
 | OI-03 | Are the default hotkeys and the targets in section 5 acceptable? | Yes, for now |
 | OI-04 | Will other persons receive the tool? | Yes. The project becomes open source. |
 | OI-10 | How does the user shape the voice? | With the voice pad. The five-band curve stays as Fine tune. |
+| OI-05 | Which license does the project use? | MIT. On macOS, BlackHole (GPL-3.0) is not installed by Hushy: Setup opens its download page. |
 | OI-08 | Does the tool process the sound on the microphone device, without a virtual cable? | No. This needs a Windows audio processing object, which is fragile on devices of other vendors, and macOS has no known equivalent. The tool keeps the virtual cable and makes its setup automatic. |
 
 ### 10.2 Open items
 
 | ID | Question |
 | --- | --- |
-| OI-05 | Which license does the project use? MIT is the proposal. |
 | OI-06 | Will the project supply a signed macOS application? This needs a paid Apple developer account. |
 | OI-07 | Must the tool operate on older macOS versions or on Intel Macs? |
 | OI-09 | Can the macOS package include BlackHole and set it as the default microphone? |

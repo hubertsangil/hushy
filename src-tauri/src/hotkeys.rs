@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use hushy_engine::{Command, Engine, Hotkeys};
+
+use crate::lock::LockExt;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt, Shortcut, ShortcutState};
@@ -40,7 +42,7 @@ impl Hotkeys for SystemHotkeys {
             .global_shortcut()
             .register(shortcut)
             .map_err(|error| error.to_string())?;
-        let mut registered = self.registered.0.lock().unwrap();
+        let mut registered = self.registered.0.lock_ok();
         registered.insert(shortcut.id(), keys.to_owned());
         Ok(())
     }
@@ -51,7 +53,7 @@ impl Hotkeys for SystemHotkeys {
         };
         // Failing leaves keys that no longer act: the engine knows no action for them.
         let _ = self.app.global_shortcut().unregister(shortcut);
-        self.registered.0.lock().unwrap().remove(&shortcut.id());
+        self.registered.0.lock_ok().remove(&shortcut.id());
     }
 }
 
@@ -62,12 +64,12 @@ pub fn plugin(registered: Registered) -> TauriPlugin<Wry> {
             if event.state != ShortcutState::Pressed {
                 return;
             }
-            let keys = registered.0.lock().unwrap().get(&shortcut.id()).cloned();
+            let keys = registered.0.lock_ok().get(&shortcut.id()).cloned();
             let Some(keys) = keys else {
                 return;
             };
             let engine = app.state::<Mutex<Engine>>();
-            let mut engine = engine.lock().unwrap();
+            let mut engine = engine.lock_ok();
             engine.send(Command::PressHotkey(keys));
             let state = engine.state();
             crate::changed(app, &state, None, true);

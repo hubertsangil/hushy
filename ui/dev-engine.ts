@@ -191,14 +191,19 @@ function start() {
           };
         case "input_levels":
           return state.inputs.map((d: { id: string }, i: number) => ({ id: d.id, rate: 48000, meter: { db: level() - i * 12, clipped: false } }));
-        case "install_cable":
-          // The stand-in installs after a moment, so Setup's success can be seen.
+        case "open_cable_download":
+          // The stand-in has the user install the cable after a moment, so Setup's success can be seen.
           return new Promise((done) =>
             setTimeout(() => {
               state.cable = cable;
               done(null);
             }, 1500),
           );
+        case "plugin:app|version":
+          return "0.1.0";
+        case "open_licenses":
+        case "open_project_page":
+          return null;
         case "start_with_computer":
         case "set_start_with_computer":
           return payload?.on ?? false;
