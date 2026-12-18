@@ -65,3 +65,41 @@ fn a_cable_installed_later_becomes_the_output_on_refresh() {
     assert_eq!(state.status, Status::Running);
     assert!(fake.is_open("cable"));
 }
+
+/// BlackHole, the cable on macOS, has the same name at both ends.
+fn with_blackhole() -> FakeDevices {
+    let fake = without_cable();
+    fake.plug_output("blackhole", "BlackHole 2ch");
+    fake.plug_input("blackhole-mic", "BlackHole 2ch");
+    fake.set_defaults("usb", "usb");
+    fake
+}
+
+#[test]
+fn blackhole_is_the_virtual_cable_on_macos() {
+    let fake = with_blackhole();
+    let settings = tempfile::tempdir().unwrap();
+    let mut engine = Engine::new(fake.clone(), settings.path());
+
+    engine.send(Command::SelectInput("usb".into()));
+
+    let state = engine.state();
+    assert_eq!(state.cable.unwrap().id, "blackhole");
+    assert_eq!(state.output.unwrap().id, "blackhole");
+    assert_eq!(state.status, Status::Running);
+    assert!(state.default_mic);
+    assert_eq!(fake.defaults().device.as_deref(), Some("blackhole-mic"));
+}
+
+#[test]
+fn a_refused_change_names_blackhole() {
+    let fake = with_blackhole();
+    fake.refuse_defaults();
+    let settings = tempfile::tempdir().unwrap();
+    let mut engine = Engine::new(fake.clone(), settings.path());
+
+    engine.send(Command::SelectInput("usb".into()));
+
+    let warning = engine.state().warning.unwrap();
+    assert!(warning.contains("Choose BlackHole 2ch"), "{warning}");
+}

@@ -1573,6 +1573,7 @@ name = "hushy"
 version = "0.1.0"
 dependencies = [
  "hushy-engine",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

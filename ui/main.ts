@@ -16,6 +16,7 @@ import { field } from "./field";
 import { meshMotion } from "./mesh";
 import { meter, type Reading } from "./meter";
 import { presetRows, type PresetCommand } from "./presets";
+import { CABLE } from "./cable";
 import { setupView as setupGuide, type SetupState } from "./setup";
 import { describe, type StatusState } from "./status";
 
@@ -123,7 +124,7 @@ const showOutput = dropdown(
   "Output device",
   refresh,
   (id) => void send({ type: "select_output", value: id }),
-  "Apps listen to the virtual cable. In your apps, choose CABLE Output as the microphone.",
+  `Apps listen to the virtual cable. In your apps, choose ${CABLE.mic} as the microphone.`,
 );
 const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
   void send({ type: "select_preset", value: id }),
@@ -646,7 +647,6 @@ setInterval(async () => {
   const state = await invoke<State>("state");
   if (!sending) render(state);
 }, 50);
-$("#download").addEventListener("click", () => void invoke("open_cable_download"));
 $("#check").addEventListener("click", () => void refresh());
 
 const appWindow = getCurrentWebviewWindow();
