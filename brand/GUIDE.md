@@ -16,6 +16,7 @@ Always the `full` drawing (37 dots), at every size and in every place: app icon,
 | macOS menu bar | `kit/tray/tray-black-*.png`, set as a template image |
 | Website | `kit/web/` |
 | README and documents | `kit/svg/lockup-horizontal-*.svg` |
+| README banner | `docs/media/banner-dark.svg`, `banner-light.svg` (`python banner.py`; needs fontTools, uharfbuzz, brotli and Geist) |
 | Narrow or square spaces | `kit/svg/lockup-stacked-*.svg` |
 
 ## Motion
