@@ -25,7 +25,3 @@ The full license text and copyright notice of every package that goes into the a
 - **VB-CABLE** (Windows), by VB-Audio, donationware. https://vb-audio.com/Cable/
   The Windows installer offers the unchanged package, as VB-Audio's licensing page allows ("distribution of the VB-CABLE package AS IS together with your application"): the installer and the app say that it is VB-Audio's donationware, with a link to www.vb-cable.com. The package is not in this repository: `scripts/fetch-vbcable.ps1` downloads it, and checks its hash and signature, when the installer is built. Some organisations need a paid license: https://vb-audio.com/Services/licensing.htm
   "VB-CABLE" and "VB-Audio" belong to VB-Audio Software. BlackHole belongs to Existential Audio. Hushy is not made or endorsed by either.
-
-## Tools used to make Hushy
-
-The `.claude` folder, which holds the author's local agent settings and skills, is not in the repository. `skills-lock.json` names the agent skills that Hushy did not write (`earshot`, `real-sound`, MIT, by Leon Lin). Nothing from them ends up in the app.

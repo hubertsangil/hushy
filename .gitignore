@@ -6,3 +6,8 @@
 /inspo
 .env
 /.claude
+/CLAUDE.md
+/.mcp.json
+/skills-lock.json
+/docs/agents
+/plans
