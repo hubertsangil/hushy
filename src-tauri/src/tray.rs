@@ -22,8 +22,6 @@ const MARGIN: f64 = 8.0;
 /// A click on the icon that took the focus from the popup has closed it already;
 /// it must not open it again.
 const REOPEN_AFTER: Duration = Duration::from_millis(300);
-/// How long the popup waits for its page before it shows without it.
-const SHOW_ANYWAY_AFTER: Duration = Duration::from_millis(1200);
 
 /// The sizes the brand kit draws the tray icon in, in pixels.
 const SIZES: [u32; 5] = [16, 20, 24, 32, 44];
@@ -103,6 +101,10 @@ pub struct Painter {
 /// Puts the icon in the tray, showing `state`.
 pub fn create(app: &AppHandle, state: &State) -> tauri::Result<Painter> {
     app.manage(PopupClosedAt::default());
+    // Ready before the first click. Failing here only means the first click builds it.
+    if let Err(error) = build_popup(app) {
+        eprintln!("could not build the tray popup: {error}");
+    }
     let drawn = drawing(app, state);
     TrayIconBuilder::with_id(ID)
         // A template on macOS, which recolors it for the menu bar.
@@ -223,24 +225,39 @@ fn light_taskbar() -> bool {
     false
 }
 
+/// A right click on the icon: shows the popup at the cursor, or hides it if it
+/// is open. The popup is built once, hidden, so that it opens at once; a window
+/// built on each click took long enough that a second click found it half open
+/// and closed it again.
 fn toggle_popup(app: &AppHandle, cursor: PhysicalPosition<f64>) {
-    if let Some(popup) = app.get_webview_window(POPUP) {
-        let _ = popup.close();
+    let popup = match app.get_webview_window(POPUP) {
+        Some(popup) => popup,
+        None => match build_popup(app) {
+            Ok(popup) => popup,
+            Err(error) => return eprintln!("could not build the tray popup: {error}"),
+        },
+    };
+    if popup.is_visible().unwrap_or(false) {
+        let _ = popup.hide();
         return;
     }
+    // A click on the icon that took the focus from the popup has hidden it
+    // already; it must not open again.
     let closed_at = *app.state::<PopupClosedAt>().0.lock().unwrap();
     if closed_at.is_some_and(|at| at.elapsed() < REOPEN_AFTER) {
         return;
     }
-    if let Err(error) = open_popup(app, cursor) {
-        eprintln!("could not open the tray popup: {error}");
+    // A failed move is not worth a popup that never shows.
+    if let Some(position) = popup_position(app, cursor) {
+        let _ = popup.set_position(position);
     }
+    let _ = popup.show();
+    let _ = popup.set_focus();
 }
 
-/// Built hidden; the page shows it once it has drawn the state, through
-/// `popup_ready`. It is closed, not hidden, when it loses the focus, so that it
-/// holds no memory while unused.
-fn open_popup(app: &AppHandle, cursor: PhysicalPosition<f64>) -> tauri::Result<()> {
+/// Builds the popup, hidden, with its page loading. Hidden, not closed, when it
+/// loses the focus, so that the next click shows it at once.
+fn build_popup(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     let popup = WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("tray.html".into()))
         .title("Hushy")
         .inner_size(POPUP_SIZE.0, POPUP_SIZE.1)
@@ -254,28 +271,14 @@ fn open_popup(app: &AppHandle, cursor: PhysicalPosition<f64>) -> tauri::Result<(
         .skip_taskbar(true)
         .visible(false)
         .build()?;
-    // A failed move is not worth a popup that never shows.
-    if let Some(position) = popup_position(app, cursor) {
-        let _ = popup.set_position(position);
-    }
-    // The page shows the popup once it has drawn. If it never says so (a slow or
-    // failed load in a window that is not visible), show it anyway, rather than
-    // leaving a hidden window that a click would only close again.
-    let late = popup.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(SHOW_ANYWAY_AFTER);
-        if matches!(late.is_visible(), Ok(false)) {
-            popup_ready(&late);
-        }
-    });
     let (handle, window) = (app.clone(), popup.clone());
     popup.on_window_event(move |event| {
         if let WindowEvent::Focused(false) = event {
             *handle.state::<PopupClosedAt>().0.lock().unwrap() = Some(Instant::now());
-            let _ = window.close();
+            let _ = window.hide();
         }
     });
-    Ok(())
+    Ok(popup)
 }
 
 fn popup_position(app: &AppHandle, cursor: PhysicalPosition<f64>) -> Option<PhysicalPosition<i32>> {
@@ -313,12 +316,6 @@ pub fn place(cursor: (f64, f64), area: (f64, f64, f64, f64), scale: f64) -> (f64
         fit(cursor.0, area.0, area.2, width),
         fit(cursor.1 - height, area.1, area.3, height),
     )
-}
-
-/// Called by the popup page once it shows the state.
-pub fn popup_ready(popup: &tauri::WebviewWindow) {
-    let _ = popup.show();
-    let _ = popup.set_focus();
 }
 
 #[cfg(test)]

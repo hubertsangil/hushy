@@ -118,7 +118,7 @@ fn open_window_soon(app: &AppHandle) {
 #[tauri::command]
 async fn open_hushy(app: AppHandle) {
     if let Some(popup) = app.get_webview_window(tray::POPUP) {
-        let _ = popup.close();
+        let _ = popup.hide();
     }
     open_window(&app);
 }
@@ -128,11 +128,6 @@ async fn open_hushy(app: AppHandle) {
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
-}
-
-#[tauri::command]
-fn popup_ready(window: tauri::WebviewWindow) {
-    tray::popup_ready(&window);
 }
 
 /// Whether the computer starts Hushy when the user signs in.
@@ -343,7 +338,6 @@ fn main() {
             open_cable_download,
             open_hushy,
             quit,
-            popup_ready,
             start_with_computer,
             set_start_with_computer
         ])
