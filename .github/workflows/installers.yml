@@ -92,7 +92,7 @@ jobs:
       id-token: write # for the build attestation
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: installers, merge-multiple: true }
       # What people check a download against; the README says how.
       - name: List the SHA-256 of each installer
