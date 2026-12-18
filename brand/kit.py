@@ -26,16 +26,18 @@ def lattice(rings, pitch, radius_at):
     return dots
 
 
-# Three drawings of one idea, so the dots stay separate at every size.
+# The mark is always the full 37 dots, at every size and in every place (app icon,
+# tray, favicon, title bar), so it never changes shape. The medium and small
+# drawings stay in kit/svg for reference only; nothing uses them.
 CUTS = {
-    "full": lattice(3, 34, lambda d: 16 - d * 0.09),     # 37 dots, 64 px and up
-    "medium": lattice(2, 50, lambda d: 22 - d * 0.085),  # 19 dots, 32 to 48 px
-    "small": lattice(1, 84, lambda d: 36 if d == 0 else 30),  # 7 dots, under 32 px
+    "full": lattice(3, 34, lambda d: 16 - d * 0.09),     # 37 dots
+    "medium": lattice(2, 50, lambda d: 22 - d * 0.085),  # 19 dots, unused
+    "small": lattice(1, 84, lambda d: 36 if d == 0 else 30),  # 7 dots, unused
 }
 
 
 def cut_for(px):
-    return "full" if px >= 64 else "medium" if px >= 32 else "small"
+    return "full"
 
 
 def circles(dots):
@@ -225,7 +227,7 @@ def main():
     tray()
 
     tile = (f'<rect width="256" height="256" rx="57" fill="#000"/>'
-            f'<g transform="translate(23 23) scale(.82)" fill="#fff">{circles(CUTS["medium"])}</g>')
+            f'<g transform="translate(23 23) scale(.82)" fill="#fff">{circles(CUTS["full"])}</g>')
     (folders["web"] / "favicon.svg").write_text(svg(tile), encoding="utf-8")
     icon(180).save(folders["web"] / "apple-touch-icon.png")
     favicons = [icon(48), icon(32), icon(16)]

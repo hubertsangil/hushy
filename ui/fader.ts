@@ -1,3 +1,5 @@
+import { duration, glider } from "./glide";
+
 export interface FaderOptions {
   name: string;
   /** Read out in place of `name`, where that alone says too little. */
@@ -41,26 +43,40 @@ export function fader(root: HTMLElement, options: FaderOptions) {
   root.querySelector<HTMLElement>(".fader-tick")?.style.setProperty("--at", String(share(initial)));
 
   let value = initial;
+  /** What is drawn: the same, except while a reset glides to the default. */
+  let shown = initial;
+  const glide = glider();
   let off = false;
   /** Where a drag last was, while one is going on. */
   let drag: number | null = null;
 
   function draw() {
-    const at = share(value);
+    const at = share(shown);
     fill.style.height = `${at * 100}%`;
     thumb.style.setProperty("--at", String(at));
-    text.textContent = off ? "Off" : format(value);
+    text.textContent = off ? "Off" : format(Math.round(shown * 10) / 10);
     text.setAttribute("aria-label", `${label}: ${text.textContent}. Type a value`);
     track.setAttribute("aria-valuenow", String(value));
     track.setAttribute("aria-valuetext", text.textContent!);
     root.classList.toggle("off", off);
   }
 
-  function set(next: number) {
+  function set(next: number, travel = false) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
     if (clamped === value) return;
+    const from = shown;
     value = clamped;
-    draw();
+    if (travel) {
+      // The engine has the value now; the thumb and the number follow.
+      glide.run(duration((value - from) / (max - min)), (p) => {
+        shown = from + (value - from) * p;
+        draw();
+      });
+    } else {
+      glide.cancel();
+      shown = value;
+      draw();
+    }
     change(value);
   }
 
@@ -72,6 +88,9 @@ export function fader(root: HTMLElement, options: FaderOptions) {
 
   track.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
+    // A press takes over from a reset still on its way.
+    glide.cancel();
+    shown = value;
     track.setPointerCapture(event.pointerId);
     track.focus();
     drag = event.clientY;
@@ -85,7 +104,7 @@ export function fader(root: HTMLElement, options: FaderOptions) {
     drag = event.clientY;
   });
   track.addEventListener("lostpointercapture", () => (drag = null));
-  track.addEventListener("dblclick", () => set(initial));
+  track.addEventListener("dblclick", () => set(initial, true));
   root.addEventListener("wheel", (event) => {
     event.preventDefault();
     set(value - Math.sign(event.deltaY || event.deltaX) * (event.shiftKey ? fine : step));
@@ -102,7 +121,7 @@ export function fader(root: HTMLElement, options: FaderOptions) {
       Home: min,
       End: max,
     };
-    if (event.key === "Delete") set(initial);
+    if (event.key === "Delete") set(initial, true);
     else if (event.key in moves) set(moves[event.key]);
     else return;
     event.preventDefault();
@@ -138,7 +157,10 @@ export function fader(root: HTMLElement, options: FaderOptions) {
   return (next: number, disabled = false) => {
     off = disabled;
     // Not while it is being dragged: the engine's answer trails the pointer.
-    if (drag === null) value = next;
+    if (drag === null && !glide.active) {
+      value = next;
+      shown = next;
+    }
     draw();
   };
 }

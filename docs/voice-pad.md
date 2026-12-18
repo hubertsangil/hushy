@@ -1,6 +1,6 @@
 # Voice pad
 
-The default way to shape the voice: one square on a pad. It replaces the five-band curve as the first thing the user sees. The curve stays, as **Fine tune**.
+The default way to shape the voice: one circle on a pad. It replaces the five-band curve as the first thing the user sees. The curve stays, as **Fine tune**.
 
 ## Where it comes from
 
@@ -27,7 +27,7 @@ Not found: the band frequencies and the reverb settings. The current Banana and 
 | Other modes hide behind a right-click | One job; Pad and Fine tune are both visible |
 | The effect is invisible | A small curve shows the tone change |
 
-Four spots (Natural, Warm, Clear, Studio) place the square in one click.
+Four spots (Natural, Warm, Clear, Studio) place the circle in one click.
 
 ## Values
 
@@ -58,7 +58,7 @@ A loud voice with high gain can clip at full warm or bright. Turn on the limiter
 
 | Input | Result |
 | --- | --- |
-| Click or drag on the pad | Moves the square; Shift moves a fifth as far |
+| Click or drag on the pad | Moves the circle; Shift moves a fifth as far |
 | Arrow keys | 5 steps; 1 with Shift |
 | Page Up, Page Down | Room 25 steps |
 | Home, End | Tone 50 steps warmer, brighter |
@@ -69,4 +69,4 @@ A loud voice with high gain can clip at full warm or bright. Turn on the limiter
 
 The sentence: tone under 10 either way says nothing; 10 to 49 "A little brighter" or "A little warmer"; 50 and up "Brighter" or "Warmer". Room 1 to 49% adds "a little room", 50% and up "a big room". Both neutral reads "Natural".
 
-The square's position is read by assistive technology as the two values, not as coordinates.
+The circle's position is read by assistive technology as the two values, not as coordinates.

@@ -1,3 +1,5 @@
+import { duration, glider } from "./glide";
+
 export interface FieldOptions {
   name: string;
   /** Read out in place of `name`, where that alone says too little. */
@@ -27,14 +29,34 @@ export function field(root: HTMLElement, options: FieldOptions) {
   root.innerHTML = `<span aria-hidden="true">${name}</span><input inputmode="decimal" aria-label="${label}" />`;
   const input = root.querySelector("input")!;
   let value = initial;
+  const glide = glider();
 
   const draw = () => (input.value = format(value));
 
-  function set(next: number) {
+  /** The digits shown on the way: whole numbers, unless the fine step is under 1. */
+  const grain = (x: number) => (fine < 1 ? Math.round(x * 10) / 10 : Math.round(x));
+
+  /** A reset counts the number to the default, rather than swapping it. */
+  function set(next: number, travel = false) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
     if (clamped === value) return draw();
+    const from = value;
     value = clamped;
-    draw();
+    glide.cancel();
+    if (travel) {
+      // Assigning a value drops the selection, which Delete and typing rely on.
+      const show = (text: string) => {
+        input.value = text;
+        if (document.activeElement === input) input.select();
+      };
+      glide.run(
+        duration((clamped - from) / (max - min)) - 60,
+        (p) => show(format(grain(from + (clamped - from) * p))),
+        () => show(format(value)),
+      );
+    } else {
+      draw();
+    }
     change(value);
   }
 
@@ -51,7 +73,7 @@ export function field(root: HTMLElement, options: FieldOptions) {
   input.addEventListener("focus", () => input.select());
   input.addEventListener("blur", apply);
   input.addEventListener("dblclick", () => {
-    set(initial);
+    set(initial, true);
     input.select();
   });
   root.addEventListener("wheel", (event) => {
@@ -67,7 +89,7 @@ export function field(root: HTMLElement, options: FieldOptions) {
     else if (event.key === "PageDown") set(value - step * 10);
     // With the whole value selected, as it is on focus, Delete restores the
     // default rather than leaving the field empty.
-    else if (event.key === "Delete" && wholeSelected()) set(initial);
+    else if (event.key === "Delete" && wholeSelected()) set(initial, true);
     else if (event.key === "Enter") apply();
     else if (event.key === "Escape") draw();
     else return;
@@ -80,6 +102,6 @@ export function field(root: HTMLElement, options: FieldOptions) {
     // The engine holds single precision: 0.1 arrives as 0.10000000149.
     value = Math.round(next * 10) / 10;
     // Not over what is being typed.
-    if (document.activeElement !== input) draw();
+    if (document.activeElement !== input && !glide.active) draw();
   };
 }
