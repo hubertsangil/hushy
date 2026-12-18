@@ -7,7 +7,7 @@ shows the right one for the reader's theme.
 
 The look follows the Hushy design system: the canvas, text and secondary text
 colors of each theme in ui/tokens.css, Geist, and no gradients or shadows. The
-logo is the stacked lockup from brand/kit/svg, unchanged. Every letter is drawn
+logo is the horizontal lockup from brand/kit/svg, unchanged. Every letter is drawn
 as a path, because GitHub does not load fonts for an image.
 
 Needs Python with fontTools, uharfbuzz and brotli, and `npm install` (Geist comes
@@ -27,16 +27,17 @@ FONT = ROOT / "node_modules" / "@fontsource-variable" / "geist" / "files" / "gei
 KIT = ROOT / "brand" / "kit" / "svg"
 OUT = ROOT / "docs" / "media"
 
-WIDTH, HEIGHT = 1280, 424
-LOCKUP_HEIGHT = 150  # the stacked lockup: well over its 64 px minimum
+WIDTH, HEIGHT = 1280, 320
+PAD = 96  # left and right margin
+LOCKUP_HEIGHT = 168  # the horizontal lockup: far above its 48 px minimum
 
-HEADLINE = "Set up your microphone once."
-SENTENCE = "Hushy cleans your voice and sends it to every app. No settings to repeat in each one."
+LINES = ("Microphone setup", "made simple")
+SUBLINE = "Built for Windows and macOS"  # in words only: no Windows or Apple logos
 
 # --bg-canvas, --text-primary, --text-secondary and --border-subtle, from ui/tokens.css.
 THEMES = {
-    "dark": dict(canvas="#000000", text="#FFFFFF", secondary="#A3A3A3", border=None, lockup="white"),
-    "light": dict(canvas="#FFFFFF", text="#000000", secondary="#525252", border="#E5E5E5", lockup="black"),
+    "dark": dict(canvas="#000000", text="#FFFFFF", secondary="#A3A3A3", border=None, divider="#1F1F1F", lockup="white"),
+    "light": dict(canvas="#FFFFFF", text="#000000", secondary="#525252", border="#E5E5E5", divider="#E5E5E5", lockup="black"),
 }
 
 
@@ -53,7 +54,7 @@ def font_at(weight):
 
 
 def text_path(text, size, weight, tracking_em=0.0):
-    """The text as one path (centered on x = 0, baseline on y = 0) and its width."""
+    """The text as one group (starts at x = 0, baseline on y = 0) and its width."""
     font, upem = font_at(weight)
     buf = hb.Buffer()
     buf.add_str(text)
@@ -71,7 +72,7 @@ def text_path(text, size, weight, tracking_em=0.0):
             )
         x += pos.x_advance * scale + tracking_em * size
     width = x - tracking_em * size
-    return f'<g transform="translate({-width / 2:.2f} 0)">{"".join(parts)}</g>', width
+    return f'<g>{"".join(parts)}</g>', width
 
 
 def lockup(name):
@@ -84,19 +85,31 @@ def lockup(name):
 
 def banner(theme):
     c = THEMES[theme]
-    box, inner = lockup(f"lockup-stacked-{c['lockup']}.svg")
+    box, inner = lockup(f"lockup-horizontal-{c['lockup']}.svg")
     _, _, vw, vh = (float(v) for v in box.split())
     lock_w = LOCKUP_HEIGHT * vw / vh
-    headline, _ = text_path(HEADLINE, 52, 500, tracking_em=-0.02)  # tight from title size up, as in the app
-    sentence, _ = text_path(SENTENCE, 22, 400)
     stroke = f' stroke="{c["border"]}" stroke-width="1"' if c["border"] else ""
     inset = 0.5 if c["border"] else 0
+
+    # Left: the lockup, centered in its half. Right: the slogan, then the platforms.
+    lock_x = PAD
+    divider_x = round(lock_x + lock_w + 64)
+    text_x = divider_x + 64
+    lines = ""
+    for i, line in enumerate(LINES):
+        path, _ = text_path(line, 44, 500, tracking_em=-0.02)  # tight from title size up, as in the app
+        lines += f'<g transform="translate({text_x} {128 + i * 52})">{path}</g>'
+
+    subline, _ = text_path(SUBLINE, 22, 400)
+    row = f'<g transform="translate({text_x} 230)" fill="{c["secondary"]}">{subline}</g>'
+
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-labelledby="t">
-  <title id="t">Hushy. {HEADLINE} {SENTENCE}</title>
+  <title id="t">Hushy. {" ".join(LINES)}. {SUBLINE}.</title>
   <rect x="{inset}" y="{inset}" width="{WIDTH - 2 * inset}" height="{HEIGHT - 2 * inset}" rx="12" fill="{c['canvas']}"{stroke}/>
-  <svg x="{(WIDTH - lock_w) / 2:.2f}" y="64" width="{lock_w:.2f}" height="{LOCKUP_HEIGHT}" viewBox="{box}" fill="{c['text']}">{inner}</svg>
-  <g transform="translate({WIDTH / 2} 300)" fill="{c['text']}">{headline}</g>
-  <g transform="translate({WIDTH / 2} 352)" fill="{c['secondary']}">{sentence}</g>
+  <svg x="{lock_x}" y="{(HEIGHT - LOCKUP_HEIGHT) / 2:.2f}" width="{lock_w:.2f}" height="{LOCKUP_HEIGHT}" viewBox="{box}" fill="{c['text']}">{inner}</svg>
+  <rect x="{divider_x}" y="88" width="1" height="{HEIGHT - 176}" fill="{c['divider']}"/>
+  <g fill="{c['text']}">{lines}</g>
+  {row}
 </svg>
 """
 
