@@ -14,7 +14,7 @@ const MS: usize = RATE as usize / 1000;
 
 /// An engine passing `usb` to `speakers`, nothing but the compressor at work.
 fn setup() -> (FakeDevices, tempfile::TempDir, Engine) {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "speakers");
     engine.send(Command::SetNoise(false));

@@ -12,6 +12,7 @@ mod limiter;
 mod meters;
 mod noise;
 mod pipe;
+mod presets;
 mod room;
 mod settings;
 mod system;
@@ -24,6 +25,7 @@ pub use eq::{Band, FilterType};
 pub use gate::Gate;
 pub use limiter::Limiter;
 pub use meters::{Meter, Meters};
+pub use presets::Preset;
 pub use system::SystemDevices;
 
 use std::path::PathBuf;
@@ -32,6 +34,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use controls::Controls;
 use meters::Levels;
+use presets::{Loaded, Presets};
 use settings::{Settings, Tuning};
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -94,6 +97,30 @@ pub enum Command {
     SetMute(bool),
     /// Sends the microphone unprocessed, keeping every setting.
     SetBypass(bool),
+    /// Puts a preset in use: its settings replace the ones in use.
+    SelectPreset(String),
+    /// Moves to the next preset in the list, and from the last back to the first.
+    NextPreset,
+    /// Adds a preset with the settings in use and puts it in use, so the
+    /// sound does not change.
+    CreatePreset,
+    /// A name already taken gets a number added.
+    RenamePreset {
+        id: String,
+        name: String,
+    },
+    /// Adds a copy right after the preset, leaving the one in use.
+    DuplicatePreset(String),
+    /// The window asks the user first. The last preset is kept. Microphones
+    /// that used the preset move to the first one.
+    DeletePreset(String),
+    /// Writes a preset to a file, to move it to another computer.
+    ExportPreset {
+        id: String,
+        path: PathBuf,
+    },
+    /// Adds the preset in a file written by `ExportPreset`, leaving the one in use.
+    ImportPreset(PathBuf),
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -154,6 +181,12 @@ pub struct State {
     pub cable: Option<Device>,
     /// Whether apps that use the default microphone are hearing Hushy.
     pub default_mic: bool,
+    /// In the order the user put them.
+    pub presets: Vec<Preset>,
+    /// The id of the preset in use, which changes to the settings go into.
+    pub preset: Option<String>,
+    /// Why the last import or export failed, until the next preset command.
+    pub preset_problem: Option<String>,
 }
 
 pub struct Engine {
@@ -176,6 +209,9 @@ pub struct Engine {
     /// The chosen microphone's file could not be written, so its tuning is
     /// kept in the settings file until it can.
     tuning_unsaved: bool,
+    presets: Presets,
+    /// Why the presets file is not written: it could not be read at start.
+    presets_locked: Option<String>,
 }
 
 impl Engine {
@@ -200,43 +236,131 @@ impl Engine {
             crashed: false,
             previous_mics: None,
             tuning_unsaved: false,
+            presets: Presets::default(),
+            presets_locked: None,
         };
-        let saved = Settings::load(&engine.settings_dir);
+        let dir = engine.settings_dir.clone();
+        let saved = Settings::load(&dir);
         let mic = saved.input.as_ref().map(|mic| mic.id.as_str());
         // A tuning kept beside a chosen microphone is newer than its own file.
         engine.tuning_unsaved = mic.is_some() && saved.tuning.is_some();
-        let tuning = match saved.tuning {
-            Some(tuning) if engine.tuning_unsaved => Some(tuning),
+        let kept = saved.tuning.map(|tuning| (saved.preset, tuning));
+        let remembered = match kept {
+            Some(kept) if engine.tuning_unsaved => Some(kept),
             kept => mic
-                .and_then(|mic| settings::load_tuning(&engine.settings_dir, mic))
+                .and_then(|mic| settings::load_tuning(&dir, mic))
                 .or(kept),
         };
-        engine.use_tuning(tuning.unwrap_or_default());
         engine.state.input = saved.input;
         engine.state.output = saved.output;
         engine.previous_mics = saved.previous_mics;
         engine.state.mute = saved.mute;
+        match Presets::load(&dir) {
+            Loaded::Found(presets) => {
+                engine.presets = presets;
+                engine.remember(remembered);
+            }
+            Loaded::Missing => engine.first_presets(remembered.map(|(_, tuning)| tuning)),
+            // Presets for this run only. The microphones keep their sound in
+            // their own files, so the next start finds it again.
+            Loaded::Unreadable(problem) => {
+                engine.presets_locked = Some(problem.clone());
+                engine.state.preset_problem = Some(problem);
+                engine.first_presets(remembered.map(|(_, tuning)| tuning));
+            }
+        }
         engine.apply_controls();
         engine
     }
 
-    /// Takes a remembered tuning, keeping each value in its range.
-    fn use_tuning(&mut self, tuning: Tuning) {
+    /// Makes the presets of a first start, or of the first start after an
+    /// update that brought presets. The sound in use is kept as a preset.
+    fn first_presets(&mut self, tuning: Option<Tuning>) {
+        let first = self.presets.add(presets::FIRST_NAME, Tuning::first(), None);
+        let (id, tuning) = match tuning {
+            Some(tuning) => (
+                self.presets.add(presets::OLD_NAME, tuning.clone(), None),
+                tuning,
+            ),
+            None => (first, Tuning::first()),
+        };
+        self.use_tuning(Some(id), tuning);
+        self.save_presets();
+        self.save();
+    }
+
+    /// Takes the preset a microphone remembers, with the preset's settings:
+    /// microphones share a sound only when the user picks the same preset.
+    /// A microphone used for the first time gets its own copy of the preset in
+    /// use, unless no other microphone uses that one. One whose preset is
+    /// unknown, from before presets or from a lost presets file, takes the
+    /// preset with its sound, or gets one of its own.
+    fn remember(&mut self, remembered: Option<(Option<String>, Tuning)>) {
+        let known = |id: &Option<String>| id.as_deref().and_then(|id| self.presets.get(id));
+        let preset = match remembered {
+            Some((id, _)) if known(&id).is_some() => known(&id).cloned(),
+            Some((_, tuning)) => Some(self.own_preset(tuning)),
+            None => self.first_use(),
+        };
+        let preset = preset.unwrap_or_else(|| self.presets.first().clone());
+        self.use_tuning(Some(preset.id), preset.tuning);
+    }
+
+    /// The preset in use, or a copy of it if another microphone uses it.
+    fn first_use(&mut self) -> Option<presets::Stored> {
+        let in_use = self.presets.get(self.state.preset.as_deref()?)?.clone();
+        let mic = self.state.input.clone()?;
+        if !settings::preset_used(&self.settings_dir, &in_use.id, &mic.id) {
+            return Some(in_use);
+        }
+        let id = self.presets.add(&mic.name, in_use.tuning, None);
+        self.save_presets();
+        self.presets.get(&id).cloned()
+    }
+
+    /// A preset with this sound that no other microphone uses, or else one
+    /// made for the chosen microphone, so two microphones the user never paired
+    /// are never linked. Ids from a lost presets file match no preset, so
+    /// microphones that still record one count as using none.
+    fn own_preset(&mut self, tuning: Tuning) -> presets::Stored {
+        let mic = self.state.input.as_ref().map_or("", |mic| mic.id.as_str());
+        let dir = &self.settings_dir;
+        let free = self
+            .presets
+            .matching(&tuning)
+            .find(|preset| !settings::preset_used(dir, &preset.id, mic));
+        if let Some(preset) = free {
+            return preset.clone();
+        }
+        let name = self
+            .state
+            .input
+            .as_ref()
+            .map_or(presets::OLD_NAME, |mic| &mic.name);
+        let id = self.presets.add(name, tuning, None);
+        self.save_presets();
+        self.presets.get(&id).expect("just added").clone()
+    }
+
+    /// Takes a preset and its tuning, keeping each value in its range.
+    fn use_tuning(&mut self, preset: Option<String>, tuning: Tuning) {
+        let tuning = tuning.in_range();
         let state = &mut self.state;
+        state.preset = preset;
         state.noise = tuning.noise;
-        state.strength = strength_in_range(tuning.strength);
-        state.gain_db = gain_in_range(tuning.gain_db);
+        state.strength = tuning.strength;
+        state.gain_db = tuning.gain_db;
         state.gain_on = tuning.gain_on;
         state.eq_on = tuning.eq_on;
-        state.eq = tuning.eq.map(Band::in_range);
+        state.eq = tuning.eq;
         state.gate_on = tuning.gate_on;
-        state.gate = tuning.gate.in_range();
+        state.gate = tuning.gate;
         state.compressor_on = tuning.compressor_on;
-        state.compressor = tuning.compressor.in_range();
+        state.compressor = tuning.compressor;
         state.limiter_on = tuning.limiter_on;
-        state.limiter = tuning.limiter.in_range();
-        state.tone = tone_in_range(tuning.tone);
-        state.room = room_in_range(tuning.room);
+        state.limiter = tuning.limiter;
+        state.tone = tuning.tone;
+        state.room = tuning.room;
     }
 
     fn tuning(&self) -> Tuning {
@@ -264,16 +388,13 @@ impl Engine {
             Command::SelectInput(id) => {
                 self.list_devices();
                 self.state.input = find(&self.state.inputs, &id);
-                // A microphone with no tuning of its own keeps the one in use.
-                if let Some(tuning) = self
+                let remembered = self
                     .state
                     .input
                     .as_ref()
-                    .and_then(|mic| settings::load_tuning(&self.settings_dir, &mic.id))
-                {
-                    self.use_tuning(tuning);
-                    self.apply_controls();
-                }
+                    .and_then(|mic| settings::load_tuning(&self.settings_dir, &mic.id));
+                self.remember(remembered);
+                self.apply_controls();
                 self.restart();
                 self.save();
             }
@@ -335,7 +456,82 @@ impl Engine {
             Command::SetCompare(on) => self.tune(|state| state.compare = on),
             Command::SetMute(on) => self.tune(|state| state.mute = on),
             Command::SetBypass(on) => self.tune(|state| state.bypass = on),
+            command => {
+                self.state.preset_problem = self.presets_locked.clone();
+                self.preset_command(command);
+            }
         }
+    }
+
+    fn preset_command(&mut self, command: Command) {
+        match command {
+            Command::SelectPreset(id) => self.select_preset(&id),
+            Command::NextPreset => {
+                let next = self.presets.after(self.state.preset.as_deref());
+                self.select_preset(&next.id.clone());
+            }
+            Command::CreatePreset => {
+                let id = self.presets.add("New preset", self.tuning(), None);
+                self.state.preset = Some(id);
+                self.save_presets();
+                self.save();
+            }
+            Command::RenamePreset { id, name } => {
+                self.presets.rename(&id, &name);
+                self.save_presets();
+            }
+            Command::DuplicatePreset(id) => {
+                if self.presets.duplicate(&id).is_some() {
+                    self.save_presets();
+                }
+            }
+            Command::DeletePreset(id) => {
+                if !self.presets.remove(&id) {
+                    return;
+                }
+                self.save_presets();
+                let first = self.presets.first().clone();
+                if self.presets_locked.is_none() {
+                    settings::move_mics(&self.settings_dir, &id, &first.id, &first.tuning);
+                }
+                if self.state.preset.as_deref() == Some(id.as_str()) {
+                    self.select_preset(&first.id);
+                }
+            }
+            Command::ExportPreset { id, path } => {
+                let Some(preset) = self.presets.get(&id) else {
+                    return;
+                };
+                self.state.preset_problem = presets::export(&path, preset).err();
+            }
+            Command::ImportPreset(path) => match presets::import(&path) {
+                Ok((name, tuning)) => {
+                    self.presets.add(&name, tuning, None);
+                    self.save_presets();
+                }
+                Err(problem) => self.state.preset_problem = Some(problem),
+            },
+            _ => unreachable!("not a preset command"),
+        }
+    }
+
+    fn select_preset(&mut self, id: &str) {
+        let Some(preset) = self.presets.get(id) else {
+            return;
+        };
+        let tuning = preset.tuning.clone();
+        self.use_tuning(Some(id.to_owned()), tuning);
+        self.apply_controls();
+        self.save();
+    }
+
+    fn save_presets(&mut self) {
+        if self.presets_locked.is_some() {
+            self.state.preset_problem = self.presets_locked.clone();
+            return;
+        }
+        let saved = self.presets.save(&self.settings_dir);
+        self.warn_unsaved(saved);
     }
 
     fn tune(&mut self, change: impl FnOnce(&mut State)) {
@@ -344,6 +540,10 @@ impl Engine {
         self.apply_controls();
         // Bypass alone changes nothing that is remembered.
         if self.tuning() != before.1 {
+            if let Some(id) = &self.state.preset {
+                self.presets.set_tuning(id, &self.tuning());
+                self.save_presets();
+            }
             self.save_tuning();
         }
         if self.settings() != before.0 {
@@ -374,6 +574,7 @@ impl Engine {
 
     pub fn state(&self) -> State {
         let mut state = self.state.clone();
+        state.presets = self.presets.list();
         let tones = eq::tone_bands(state.tone);
         state.tone_curve = eq::curve(&tones, self.rate);
         state.tone_eq = tones;
@@ -408,11 +609,17 @@ impl Engine {
 
     /// With no microphone chosen, the tuning is saved with the devices instead.
     /// Until it can be, the tuning is kept in the settings file: save those after.
+    /// While the presets file cannot be read, the presets in use are for this
+    /// run only: microphone files keep the preset they had.
     fn save_tuning(&mut self) {
         let Some(mic) = &self.state.input else {
             return;
         };
-        let saved = settings::save_tuning(&self.settings_dir, mic, &self.tuning());
+        if self.presets_locked.is_some() {
+            return;
+        }
+        let preset = self.state.preset.as_deref();
+        let saved = settings::save_tuning(&self.settings_dir, mic, preset, &self.tuning());
         let was_unsaved = std::mem::replace(&mut self.tuning_unsaved, saved.is_err());
         self.warn_unsaved(saved);
         // The copy in the settings file is no longer needed.
@@ -429,7 +636,8 @@ impl Engine {
 
     fn settings(&self) -> Settings {
         let input = self.state.input.clone();
-        let tuning = (input.is_none() || self.tuning_unsaved).then(|| self.tuning());
+        let tuning = (input.is_none() || self.tuning_unsaved)
+            .then(|| (self.state.preset.clone(), self.tuning()));
         Settings::new(
             input,
             self.state.output.clone(),

@@ -204,6 +204,19 @@ impl Devices for FakeDevices {
     }
 }
 
+/// A settings folder in which the sound starts unchanged: the first preset's
+/// gain and cut at 6 kHz taken away, as a user would. For tests of one
+/// processor at a time.
+pub fn flat_settings() -> tempfile::TempDir {
+    let settings = tempfile::tempdir().unwrap();
+    let mut engine = Engine::new(FakeDevices::default(), settings.path());
+    engine.send(Command::SetGain(0.0));
+    for band in 0..5 {
+        engine.send(Command::ResetBand(band));
+    }
+    settings
+}
+
 pub fn select(engine: &mut Engine, input: &str, output: &str) {
     engine.send(Command::SelectInput(input.into()));
     engine.send(Command::SelectOutput(output.into()));

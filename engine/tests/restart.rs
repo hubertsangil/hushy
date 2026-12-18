@@ -5,7 +5,7 @@ use support::*;
 
 #[test]
 fn the_chosen_devices_play_again_after_a_restart() {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let fake = FakeDevices::standard();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
@@ -27,7 +27,7 @@ fn the_chosen_devices_play_again_after_a_restart() {
 
 #[test]
 fn a_missing_microphone_is_never_replaced_by_another() {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let fake = FakeDevices::standard();
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "speakers");
@@ -45,7 +45,7 @@ fn a_missing_microphone_is_never_replaced_by_another() {
 
 #[test]
 fn a_damaged_settings_file_starts_with_nothing_selected() {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     std::fs::write(settings.path().join("settings.json"), "{ not json").unwrap();
 
     let engine = Engine::new(FakeDevices::standard(), settings.path());

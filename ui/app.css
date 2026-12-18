@@ -523,7 +523,7 @@ main {
 
 .top-bar #noise-button {
   gap: 10px;
-  width: 160px;
+  width: 144px;
   margin-left: auto;
   padding: 0;
 }
@@ -1145,4 +1145,186 @@ main {
 .menu ul:focus-visible li.active {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+/* Settings: General on the left, Presets on the right. */
+.settings {
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-6);
+}
+
+.settings-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.panel {
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.presets {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+#preset-rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.preset-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.preset-row[aria-current="true"] {
+  border-color: var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.preset-use {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  height: 100%;
+}
+
+.in-use {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.preset-name {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  outline-offset: 0;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.preset-row[aria-current="true"] .preset-name {
+  background: var(--bg-surface);
+}
+
+.text-action {
+  flex: none;
+  padding: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.text-action:hover {
+  color: var(--text-primary);
+}
+
+.small-button {
+  flex: none;
+  width: 56px;
+  height: 28px;
+  margin-left: var(--space-2);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  text-align: center;
+}
+
+.preset-row[aria-current="true"] .small-button {
+  background: var(--bg-surface);
+}
+
+/* The last preset stays: its Delete reads as unavailable, and says why on hover. */
+.small-button:disabled {
+  color: var(--text-disabled);
+}
+
+.preset-buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.preset-buttons .button {
+  width: 100px;
+  padding: 0;
+}
+
+.preset-buttons .button.primary {
+  width: 124px;
+}
+
+.settings-note {
+  color: var(--text-secondary);
+}
+
+.settings-note.warning {
+  color: var(--text-primary);
+}
+
+.settings .dropdown .menu {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+  z-index: 1;
+}
+
+/* Asks before something that cannot be undone. */
+.dialog {
+  width: 360px;
+  margin: auto;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.dialog::backdrop {
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  opacity: 0.7;
+}
+
+.dialog p {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.dialog-buttons .button {
+  width: 96px;
+  padding: 0;
+}
+
+.dialog-buttons .button:not(.primary) {
+  background: var(--bg-surface);
 }

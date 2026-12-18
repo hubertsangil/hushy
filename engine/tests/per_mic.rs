@@ -102,7 +102,7 @@ fn the_selected_microphones_settings_come_back_after_a_restart() {
 
 #[test]
 fn the_audio_follows_the_settings_of_the_selected_microphone() {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let fake = FakeDevices::standard();
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "cable");
@@ -178,6 +178,7 @@ fn an_interrupted_write_with_nothing_kept_beside_it_leaves_the_previous_file() {
     // Neither file can be written: what was saved last must still load.
     fs::create_dir(PathBuf::from(format!("{}.partial", file.display()))).unwrap();
     fs::create_dir(settings.path().join("settings.json.partial")).unwrap();
+    fs::create_dir(settings.path().join("presets.json.partial")).unwrap();
 
     engine.send(Command::SetGain(12.0));
 

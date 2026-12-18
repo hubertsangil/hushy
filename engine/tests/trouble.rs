@@ -23,7 +23,7 @@ fn hears_the_microphone(fake: &FakeDevices) -> bool {
 #[test]
 fn a_disconnected_microphone_is_warned_about_and_not_replaced() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
 
     fake.unplug("usb");
@@ -44,7 +44,7 @@ fn a_disconnected_microphone_is_warned_about_and_not_replaced() {
 #[test]
 fn processing_resumes_when_the_same_microphone_reconnects() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
     fake.unplug("usb");
     engine.send(Command::Watch);
@@ -61,7 +61,7 @@ fn processing_resumes_when_the_same_microphone_reconnects() {
 #[test]
 fn watching_healthy_audio_leaves_it_alone() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
     fake.speak("usb", &ramp(BLOCK * 3), 1);
 
@@ -74,7 +74,7 @@ fn watching_healthy_audio_leaves_it_alone() {
 #[test]
 fn watching_after_quitting_does_not_start_audio_again() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
     engine.quit();
 
@@ -89,7 +89,7 @@ const RESTARTED: &str = "Audio stopped after an error and was restarted";
 #[test]
 fn a_stream_that_fails_is_restarted_with_a_warning() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
 
     fake.fail_stream("speakers");
@@ -105,7 +105,7 @@ fn a_stream_that_fails_is_restarted_with_a_warning() {
 #[test]
 fn a_crash_while_processing_is_restarted_with_a_warning() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
 
     // No real device has zero channels, so processing it panics.
@@ -119,7 +119,7 @@ fn a_crash_while_processing_is_restarted_with_a_warning() {
 #[test]
 fn a_restart_that_cannot_happen_yet_is_tried_again() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = running(&fake, &settings);
     fake.fail_stream("usb");
     fake.break_device("usb");
@@ -138,7 +138,7 @@ fn a_restart_that_cannot_happen_yet_is_tried_again() {
 /// samples more than the output takes, every other 10 ms block.
 fn drifting(extra: isize) -> Vec<f32> {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let _engine = running(&fake, &settings);
     let mut tone = (0..).map(|n| {
         (0.5 * (std::f64::consts::TAU * 200.0 * f64::from(n) / f64::from(RATE)).sin()) as f32
