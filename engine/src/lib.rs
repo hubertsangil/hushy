@@ -27,7 +27,7 @@ pub use eq::{Band, FilterType};
 pub use gate::Gate;
 pub use hotkeys::{Hotkey, HotkeyAction, Hotkeys};
 pub use limiter::Limiter;
-pub use meters::{Meter, Meters};
+pub use meters::{InputLevel, Meter, Meters};
 pub use presets::Preset;
 pub use system::SystemDevices;
 
@@ -36,7 +36,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use controls::Controls;
-use meters::Levels;
+use meters::{Levels, Peak};
 use presets::{Loaded, Presets};
 use settings::{Settings, Tuning};
 
@@ -148,6 +148,9 @@ pub enum Command {
     /// Keys the system passed on, written as they were registered: acts on
     /// the hotkey that has them.
     PressHotkey(String),
+    /// While true, every microphone but the cable is listened to, so that
+    /// [`Engine::input_levels`] shows which one the user talks into.
+    ListenToInputs(bool),
     /// Looks for devices again.
     Refresh,
     /// Sent about once a second: stops audio whose device has gone, and starts
@@ -243,6 +246,11 @@ pub struct State {
     /// Why the last keys chosen were refused, until the next hotkey command,
     /// or else which hotkeys another app holds.
     pub hotkey_problem: Option<String>,
+    /// The ids of the microphones that are Bluetooth hands-free ones.
+    pub hands_free: Vec<String>,
+    /// Whether Equalizer APO is installed, which the user must turn off for
+    /// the microphone.
+    pub equalizer_apo: bool,
 }
 
 /// The test clip, kept in memory only.
@@ -259,6 +267,14 @@ pub struct ClipState {
     /// The waveform of what plays: the loudest sample of each equal part, as a
     /// fraction of full scale. While recording, the parts span the longest clip.
     pub peaks: Vec<f32>,
+}
+
+/// A microphone listened to only for its level.
+struct Listener {
+    id: String,
+    rate: Option<u32>,
+    peak: Arc<Peak>,
+    _stream: Box<dyn Stream>,
 }
 
 /// A clip playing on the speakers or headphones.
@@ -302,6 +318,13 @@ pub struct Engine {
     hotkey_refusal: Option<String>,
     /// Saved hotkeys of actions this version does not know, kept as they are.
     unknown_hotkeys: std::collections::BTreeMap<String, String>,
+    /// Whether the microphones other than the chosen one are listened to.
+    listening: bool,
+    listeners: Vec<Listener>,
+    /// The microphones last opened for listening, including any that failed.
+    listened: Vec<String>,
+    /// Which microphones are hands-free, by id, as asked once for each.
+    hands_free: std::collections::HashMap<String, bool>,
 }
 
 impl Engine {
@@ -335,7 +358,12 @@ impl Engine {
             hotkeys: Box::new(hotkeys::NoHotkeys),
             hotkey_refusal: None,
             unknown_hotkeys: Default::default(),
+            listening: false,
+            listeners: Vec::new(),
+            listened: Vec::new(),
+            hands_free: Default::default(),
         };
+        engine.state.equalizer_apo = engine.devices.equalizer_apo();
         let dir = engine.settings_dir.clone();
         let saved = Settings::load(&dir);
         let mic = saved.input.as_ref().map(|mic| mic.id.as_str());
@@ -511,12 +539,19 @@ impl Engine {
                     self.restart();
                     self.save();
                 }
+                self.keep_listening();
             }
             Command::Watch => {
                 let had_output = self.state.output.is_some();
                 self.list_devices();
                 self.watch(had_output);
                 self.watch_clip();
+                self.keep_listening();
+            }
+            Command::ListenToInputs(on) => {
+                self.listening = on;
+                self.list_devices();
+                self.listen();
             }
             Command::RecordClip => {
                 self.state.clip_problem = None;
@@ -725,6 +760,8 @@ impl Engine {
 
     /// Stops the audio and gives apps their previous default microphone back.
     pub fn quit(&mut self) {
+        self.listening = false;
+        self.listen();
         self.delete_clip();
         self.streams.clear();
         self.recorder = None;
@@ -886,6 +923,15 @@ impl Engine {
     fn list_devices(&mut self) {
         self.state.inputs = self.devices.inputs();
         self.state.outputs = self.devices.outputs();
+        let (devices, known) = (&self.devices, &mut self.hands_free);
+        self.state.hands_free = (self.state.inputs.iter())
+            .filter(|mic| {
+                *known
+                    .entry(mic.id.clone())
+                    .or_insert_with(|| devices.hands_free(&mic.id))
+            })
+            .map(|mic| mic.id.clone())
+            .collect();
         self.state.cable = self.state.outputs.iter().find(|d| is_cable(d)).cloned();
         if self.state.output.is_none() {
             self.state.output = self.state.cable.clone();
@@ -926,9 +972,12 @@ impl Engine {
         })
     }
 
+    /// The chosen microphone is not listened to apart: let go of it first.
     fn restart(&mut self) {
+        self.listeners.clear();
         self.open_streams();
         self.follow_default_mic();
+        self.listen();
     }
 
     fn open_streams(&mut self) {
@@ -966,11 +1015,92 @@ impl Engine {
                 self.streams = streams;
                 self.recorder = Some(recorder);
                 self.state.status = Status::Running;
+                if self.state.hands_free.contains(&input.id) {
+                    self.state.warning = Some(
+                        "Bluetooth hands-free sounds low quality. Use a wired or USB microphone if you can"
+                            .into(),
+                    );
+                }
             }
             Err(reason) => {
                 self.state.status = Status::Failed;
                 self.state.warning = Some(reason);
             }
+        }
+    }
+}
+
+/// Listening to every microphone, so the user sees which one they talk into.
+impl Engine {
+    /// The level of each microphone since the last call, in the order they are
+    /// listed, while listening. The cable, and microphones that could not be
+    /// opened, are left out. Reading them leaves [`Engine::meters`] alone.
+    pub fn input_levels(&self) -> Vec<InputLevel> {
+        if !self.listening {
+            return Vec::new();
+        }
+        let chosen = self.state.input.as_ref().map(|mic| mic.id.as_str());
+        let running = self.state.status == Status::Running;
+        let level = |mic: &Device| {
+            if running && Some(mic.id.as_str()) == chosen {
+                let meter = self.levels.listened.take();
+                return Some((Some(self.rate), meter));
+            }
+            let listener = self.listeners.iter().find(|l| l.id == mic.id)?;
+            Some((listener.rate, listener.peak.take()))
+        };
+        (self.state.inputs.iter())
+            .filter_map(|mic| {
+                let (rate, meter) = level(mic)?;
+                let id = mic.id.clone();
+                Some(InputLevel { id, rate, meter })
+            })
+            .collect()
+    }
+
+    /// The microphones to listen to apart: all but the cable and the one the
+    /// running audio already listens to.
+    fn to_listen(&self) -> Vec<Device> {
+        if !self.listening {
+            return Vec::new();
+        }
+        let running = self.state.status == Status::Running;
+        let chosen = (self.state.input.as_ref()).filter(|_| running);
+        (self.state.inputs.iter())
+            .filter(|mic| !is_cable_mic(mic) && Some(mic.id.as_str()) != chosen.map(|c| c.id.as_str()))
+            .cloned()
+            .collect()
+    }
+
+    /// Opens the microphones to listen to, or closes them all when not listening.
+    fn listen(&mut self) {
+        self.listeners.clear();
+        self.levels.listened.take_value();
+        let mics = self.to_listen();
+        self.listened = mics.iter().map(|mic| mic.id.clone()).collect();
+        for mic in mics {
+            let peak = Arc::new(Peak::default());
+            let heard = peak.clone();
+            let on_audio = Box::new(move |data: &[f32], _: usize| {
+                heard.add(data);
+            });
+            // One that cannot be opened is left out.
+            if let Ok(stream) = self.devices.capture(&mic.id, on_audio) {
+                self.listeners.push(Listener {
+                    rate: self.devices.input_rate(&mic.id).ok(),
+                    id: mic.id,
+                    peak,
+                    _stream: stream,
+                });
+            }
+        }
+    }
+
+    /// Listens again when microphones came or went.
+    fn keep_listening(&mut self) {
+        let wanted = self.to_listen().into_iter().map(|mic| mic.id);
+        if !wanted.eq(self.listened.iter().cloned()) {
+            self.listen();
         }
     }
 }
@@ -1214,6 +1344,11 @@ fn find(devices: &[Device], id: &str) -> Option<Device> {
 /// the end Hushy plays into is the one found here.
 fn is_cable(device: &Device) -> bool {
     device.name.starts_with("CABLE Input") || device.name.starts_with("BlackHole")
+}
+
+/// The cable's end that apps record from, which is never a microphone to choose.
+fn is_cable_mic(device: &Device) -> bool {
+    device.name.starts_with("CABLE Output") || device.name.starts_with("BlackHole")
 }
 
 fn open(

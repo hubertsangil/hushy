@@ -392,6 +392,186 @@ main {
   padding-left: var(--space-5);
 }
 
+/* The guide of the first start (setup-*.png): progress marks, one step, and
+   Back and Continue along the bottom of the 600 wide column. "Set up cable"
+   shows the cable step alone, without marks or buttons. */
+.setup {
+  padding: calc(var(--space-5) + var(--space-1)) var(--space-7) calc(var(--space-6) + var(--space-2));
+}
+
+.setup-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+.step-marks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+}
+
+.setup.alone {
+  padding-top: var(--space-7);
+}
+
+.setup:not(.alone) .setup-heading {
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.marks {
+  display: flex;
+  gap: 6px;
+}
+
+.marks span {
+  width: 20px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.marks span.reached {
+  background: var(--text-primary);
+}
+
+.mic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 600px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mic-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: 72px;
+  padding: 0 var(--space-5) 0 var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.mic-row[aria-checked="true"] {
+  border: var(--border-thin) solid var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+}
+
+[aria-checked="true"] > .radio::after {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  content: "";
+}
+
+.mic-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-left: var(--space-2);
+}
+
+.mic-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mic-text .type-caption {
+  color: var(--text-secondary);
+}
+
+/* The horizontal level meter of a setup row. */
+.row-level {
+  flex: none;
+  width: 136px;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.row-level span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--meter-fill);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.setup-note {
+  width: 600px;
+  margin-top: var(--space-4);
+  padding-left: var(--space-5);
+  color: var(--text-primary);
+}
+
+.setup-buttons {
+  display: flex;
+  justify-content: space-between;
+  width: 600px;
+}
+
+.setup-buttons .button {
+  width: 112px;
+}
+
+.setup-buttons .button.primary {
+  width: 160px;
+  margin-left: auto;
+}
+
+.ready {
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  text-align: center;
+}
+
+.ready p {
+  color: var(--text-secondary);
+}
+
+.ready-mesh svg {
+  display: block;
+  width: 144px;
+  height: 144px;
+  fill: var(--text-primary);
+}
+
+.ready .cable-name {
+  display: grid;
+  place-items: center;
+  width: 280px;
+  min-height: 48px;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
 /* Sub-views: Test. The clip's waveform, the raw/processed switch and the
    record, play and delete buttons, centered. */
 .test {

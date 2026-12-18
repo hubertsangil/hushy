@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use hushy_engine::{Command, Devices, Engine, Meters, State, SystemDevices};
+use hushy_engine::{Command, Devices, Engine, InputLevel, Meters, State, SystemDevices};
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager, RunEvent, WebviewWindowBuilder, WindowEvent,
 };
@@ -222,6 +222,12 @@ fn meters(engine: tauri::State<Mutex<Engine>>) -> Meters {
     engine.lock().unwrap().meters()
 }
 
+/// Asked for 30 times a second by Setup while it shows the microphones.
+#[tauri::command]
+fn input_levels(engine: tauri::State<Mutex<Engine>>) -> Vec<InputLevel> {
+    engine.lock().unwrap().input_levels()
+}
+
 /// Opens the virtual cable's download page in the browser. Hushy itself
 /// never goes online.
 #[tauri::command]
@@ -331,6 +337,7 @@ fn main() {
             state,
             send,
             meters,
+            input_levels,
             export_preset,
             import_preset,
             open_cable_download,
@@ -350,6 +357,7 @@ fn main() {
             } => api.prevent_exit(),
             RunEvent::Exit => app.state::<Mutex<Engine>>().lock().unwrap().quit(),
             // A window closed while recording new keys: the hotkeys act again.
+            // Closed in Setup, it lets go of the microphones it listened to.
             RunEvent::WindowEvent {
                 label,
                 event: WindowEvent::Destroyed,
@@ -360,6 +368,7 @@ fn main() {
                 if engine.state().recording_hotkey.is_some() {
                     engine.send(Command::RecordHotkey(None));
                 }
+                engine.send(Command::ListenToInputs(false));
             }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => open_window_soon(app),

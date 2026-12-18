@@ -56,6 +56,11 @@ fn find(id: &str) -> Result<cpal::Device, String> {
         .ok_or_else(|| "The device is not connected".to_owned())
 }
 
+/// Windows names a Bluetooth headset's microphone "... Hands-Free ...".
+pub(crate) fn hands_free_name(name: &str) -> bool {
+    name.to_lowercase().contains("hands-free")
+}
+
 fn text(error: cpal::Error) -> String {
     error.to_string()
 }
@@ -69,6 +74,28 @@ impl Devices for SystemDevices {
     #[cfg(windows)]
     fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String> {
         crate::windows_mics::set(mics)
+    }
+
+    #[cfg(windows)]
+    fn hands_free(&self, id: &str) -> bool {
+        crate::windows_mics::hands_free(id)
+    }
+
+    #[cfg(windows)]
+    fn equalizer_apo(&self) -> bool {
+        crate::windows_mics::equalizer_apo()
+    }
+
+    // macOS has no Equalizer APO, and the warning goes by the name there.
+    #[cfg(not(windows))]
+    fn hands_free(&self, id: &str) -> bool {
+        let name = find(id).ok().and_then(|d| Some(d.description().ok()?.name().to_owned()));
+        name.is_some_and(|name| hands_free_name(&name))
+    }
+
+    #[cfg(not(windows))]
+    fn equalizer_apo(&self) -> bool {
+        false
     }
 
     // The default microphone is only taken over on Windows.

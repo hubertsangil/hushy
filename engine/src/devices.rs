@@ -31,6 +31,12 @@ pub trait Devices: Send {
     fn set_default_mics(&self, mics: &DefaultMics) -> Result<(), String>;
     /// The id of the output the system plays sound on, if there is one.
     fn default_output(&self) -> Option<String>;
+    /// Whether a microphone is a Bluetooth headset's hands-free one, which
+    /// sends low quality sound.
+    fn hands_free(&self, id: &str) -> bool;
+    /// Whether Equalizer APO is installed. Left on for the microphone, it
+    /// processes the voice before Hushy does.
+    fn equalizer_apo(&self) -> bool;
     fn inputs(&self) -> Vec<Device>;
     fn outputs(&self) -> Vec<Device>;
     fn input_rate(&self, id: &str) -> Result<u32, String>;

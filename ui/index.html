@@ -146,27 +146,55 @@
           </section>
         </div>
       </main>
-      <main id="setup" class="sub-view" hidden>
-        <div class="setup-heading">
-          <h1 class="type-headline">Add the virtual cable</h1>
-          <p class="type-body">Hushy sends your clean voice through it to Discord, games and OBS.</p>
+      <main id="setup" class="sub-view setup" hidden>
+        <div id="step-marks" class="step-marks">
+          <div class="marks" aria-hidden="true"></div>
+          <p id="step-count" class="type-caption"></p>
         </div>
-        <section class="card">
-          <h2 class="card-status type-label">
-            <svg id="cable-icon" class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
-            <span id="cable-status"></span>
-          </h2>
-          <ol class="steps">
-            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">1</span>Download VB-CABLE from vb-audio.com.</li>
-            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">2</span>Run the installer as administrator.</li>
-            <li class="type-label"><span class="step-number type-caption" aria-hidden="true">3</span>Restart the computer if Windows asks.</li>
-          </ol>
-          <div class="card-buttons">
-            <button type="button" id="download" class="button primary type-label">Open download page</button>
-            <button type="button" id="check" class="button type-label">Check again</button>
+        <section id="step-microphone" class="setup-step" aria-labelledby="microphone-heading" hidden>
+          <div class="setup-heading">
+            <h1 id="microphone-heading" class="type-headline">Pick your microphone</h1>
+            <p class="type-body">Speak now. The meter that moves is the one you are talking into.</p>
           </div>
+          <div id="mic-rows" class="mic-rows" role="radiogroup" aria-labelledby="microphone-heading"></div>
+          <p id="no-mics" class="setup-note type-body" hidden>! No microphone found. Connect one and it shows here</p>
+          <p id="apo-note" class="setup-note type-caption" hidden>
+            ! Equalizer APO is installed. Turn it off for this microphone in its Configurator, so your voice is not processed twice
+          </p>
         </section>
-        <p class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com). On macOS, this step uses BlackHole.</p>
+        <section id="step-cable" class="setup-step" aria-labelledby="cable-heading" hidden>
+          <div class="setup-heading">
+            <h1 id="cable-heading" class="type-headline">Add the virtual cable</h1>
+            <p class="type-body">Hushy sends your clean voice through it to Discord, games and OBS.</p>
+          </div>
+          <section class="card">
+            <h2 class="card-status type-label">
+              <svg id="cable-icon" class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+              <span id="cable-status"></span>
+            </h2>
+            <ol class="steps">
+              <li class="type-label"><span class="step-number type-caption" aria-hidden="true">1</span>Download VB-CABLE from vb-audio.com.</li>
+              <li class="type-label"><span class="step-number type-caption" aria-hidden="true">2</span>Run the installer as administrator.</li>
+              <li class="type-label"><span class="step-number type-caption" aria-hidden="true">3</span>Restart the computer if Windows asks.</li>
+            </ol>
+            <div class="card-buttons">
+              <button type="button" id="download" class="button primary type-label">Open download page</button>
+              <button type="button" id="check" class="button type-label">Check again</button>
+            </div>
+          </section>
+          <p class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com). On macOS, this step uses BlackHole.</p>
+        </section>
+        <section id="step-ready" class="setup-step ready" aria-labelledby="ready-heading" hidden>
+          <div id="ready-mesh" class="ready-mesh" aria-hidden="true"></div>
+          <h1 id="ready-heading" class="type-headline">You are ready</h1>
+          <p id="ready-sentence" class="type-body"></p>
+          <p id="ready-cable" class="cable-name type-label"></p>
+          <p id="ready-noise" class="type-caption"></p>
+        </section>
+        <div id="setup-buttons" class="setup-buttons">
+          <button type="button" id="setup-back" class="button type-label">Back</button>
+          <button type="button" id="setup-next" class="button primary type-label">Continue</button>
+        </div>
       </main>
       <main id="test" class="sub-view test" hidden>
         <div class="test-heading">

@@ -61,7 +61,7 @@ The hero control on the Simple view: a 300 circle in `--bg-surface` holding the 
 | Card / panel | radius 12, `--bg-surface`; `title` heading above it in Settings |
 | Dialog | 360 wide, radius 12, `--bg-raised`, 24 padding; `title` question, `--text-secondary` consequence; buttons 96 × 40 right: Cancel (`--bg-surface`), confirm (primary). Modal over a `--bg-canvas` backdrop at 70% |
 | Tray popup | 320 × 420, radius 12, `--bg-surface`; inverted 288 × 72 noise card (`--bg-raised` and `--text-disabled` dots while off) with the 19-dot mesh at 40; Mute and Bypass 138 × 40; input level; preset rows h 32, radius 8, in use `--bg-raised` with check; divider; Open Hushy, Quit (`--text-secondary`). `ui/tray.html` |
-| Setup step | three 20 × 4 progress marks and "Step n of 3", centered headline and sentence, 600 wide content, Back bottom left, primary bottom right (160 × 40) |
+| Setup step | three 20 × 4 progress marks (two without the cable step) and "Step n of 3", centered headline and sentence, 600 wide content, Back (112 × 40) bottom left, primary bottom right (160 × 40). `ui/setup.ts` |
 
 ## Tray icon
 

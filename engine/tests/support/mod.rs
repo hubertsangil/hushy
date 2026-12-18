@@ -26,6 +26,8 @@ struct Hardware {
     defaults: DefaultMics,
     refuses_defaults: bool,
     default_output: Option<String>,
+    hands_free: Vec<String>,
+    equalizer_apo: bool,
 }
 
 #[derive(Clone, Default)]
@@ -70,6 +72,15 @@ impl FakeDevices {
     /// Makes changing the default microphone fail.
     pub fn refuse_defaults(&self) {
         self.0.lock().unwrap().refuses_defaults = true;
+    }
+
+    /// Makes a microphone a Bluetooth headset's hands-free one.
+    pub fn make_hands_free(&self, id: &str) {
+        self.0.lock().unwrap().hands_free.push(id.into());
+    }
+
+    pub fn install_equalizer_apo(&self) {
+        self.0.lock().unwrap().equalizer_apo = true;
     }
 
     /// Makes an output the one the system plays sound on.
@@ -191,6 +202,14 @@ impl Devices for FakeDevices {
 
     fn default_output(&self) -> Option<String> {
         self.0.lock().unwrap().default_output.clone()
+    }
+
+    fn hands_free(&self, id: &str) -> bool {
+        self.0.lock().unwrap().hands_free.iter().any(|h| h == id)
+    }
+
+    fn equalizer_apo(&self) -> bool {
+        self.0.lock().unwrap().equalizer_apo
     }
 
     fn inputs(&self) -> Vec<Device> {

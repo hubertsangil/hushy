@@ -7,8 +7,11 @@ use windows::Win32::Media::Audio::{
     ERole, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eCommunications, eConsole,
     eMultimedia,
 };
+use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToBSTR};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+    STGM_READ,
 };
 use windows::core::{GUID, HRESULT, HSTRING, IUnknown, IUnknown_Vtbl, PCWSTR, interface};
 
@@ -86,4 +89,52 @@ pub(crate) fn set(mics: &DefaultMics) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Bluetooth microphones are hands-free ones: their device comes from the
+/// Bluetooth hands-free enumerator ("BTHHFENUM", or "BTHENUM" with the
+/// combined Bluetooth audio of Windows 11), which one of the endpoint's
+/// properties names, or the name says "Hands-Free". All the properties are
+/// looked through, as which one names the device is not documented.
+pub(crate) fn hands_free(id: &str) -> bool {
+    com();
+    let Ok(id) = cpal::DeviceId::from_str(id) else {
+        return false;
+    };
+    let texts = unsafe { property_texts(&HSTRING::from(id.id())) }.unwrap_or_default();
+    texts.iter().any(|text| {
+        let upper = text.to_uppercase();
+        upper.contains("BTHHFENUM")
+            || upper.contains("BTHENUM\\")
+            || crate::system::hands_free_name(text)
+    })
+}
+
+/// Every property of an endpoint that reads as text.
+unsafe fn property_texts(id: &HSTRING) -> windows::core::Result<Vec<String>> {
+    let devices: IMMDeviceEnumerator =
+        unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
+    let store = unsafe { devices.GetDevice(PCWSTR(id.as_ptr()))?.OpenPropertyStore(STGM_READ) }?;
+    let mut texts = Vec::new();
+    for index in 0..unsafe { store.GetCount() }? {
+        let mut key = PROPERTYKEY::default();
+        if unsafe { store.GetAt(index, &mut key) }.is_err() {
+            continue;
+        }
+        let Ok(mut value) = (unsafe { store.GetValue(&key) }) else {
+            continue;
+        };
+        if let Ok(text) = unsafe { PropVariantToBSTR(&value) } {
+            texts.push(text.to_string());
+        }
+        let _ = unsafe { PropVariantClear(&mut value) };
+    }
+    Ok(texts)
+}
+
+/// Its installer writes this key, which any user can read.
+pub(crate) fn equalizer_apo() -> bool {
+    windows_registry::LOCAL_MACHINE
+        .open("SOFTWARE\\EqualizerAPO")
+        .is_ok()
 }

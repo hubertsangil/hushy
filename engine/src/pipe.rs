@@ -63,7 +63,8 @@ pub(crate) fn pipe(
     let input_levels = levels.clone();
 
     let capture = Box::new(move |data: &[f32], channels: usize| {
-        input_levels.input.add(data);
+        let peak = input_levels.input.add(data);
+        input_levels.listened.raise(peak);
         let target = target_gain(&settings);
         let mut loudest = 0.0_f32;
         eq.update();
