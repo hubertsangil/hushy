@@ -4,6 +4,7 @@
     "macOS": {
       "entitlements": "macos/entitlements.plist",
       "hardenedRuntime": true,
+      "signingIdentity": "-",
       "dmg": {
         "background": "macos/dmg-background.png",
         "windowSize": { "width": 660, "height": 400 },

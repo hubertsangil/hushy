@@ -62,6 +62,18 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
       - run: npm run tauri build -- --bundles dmg
+      # An unsigned app shows "damaged" on Apple silicon. Open the finished DMG and fail
+      # here if the app in it is not native and validly signed, instead of in a user's Downloads.
+      - name: Check the app in the DMG is native and signed
+        run: |
+          hdiutil attach target/release/bundle/dmg/*.dmg -mountpoint /tmp/hushy-dmg -nobrowse -readonly
+          ls -A /tmp/hushy-dmg
+          app=/tmp/hushy-dmg/Hushy.app
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          lipo -archs "$exe" | grep -qx arm64
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Identifier|Signature|flags"
+          hdiutil detach /tmp/hushy-dmg
       - uses: actions/upload-artifact@v4
         with:
           name: hushy-macos
