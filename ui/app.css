@@ -268,6 +268,51 @@ main {
   display: grid;
   place-items: center;
   width: 300px;
+  transform-origin: left center;
+  animation: clip-in 200ms var(--ease-out);
+}
+
+.clip-box::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: calc(100% - 1px); /* overlaps the box by 1 px so no seam shows */
+  width: 13px;
+  height: 12px;
+  background: var(--action-bg);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.meter:has(.meter-scale) .clip-box {
+  right: calc(100% + 17px);
+  left: auto;
+  transform-origin: right center;
+}
+
+.meter:has(.meter-scale) .clip-box::before {
+  right: auto;
+  left: calc(100% - 1px);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.clip-box[hidden] {
+  display: none;
+}
+
+.meter.clipping .meter-track {
+  outline: var(--border-thick) solid var(--action-bg);
+  outline-offset: 3px;
+}
+
+@keyframes clip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+:root[data-motion="reduce"] .clip-box {
+  animation: none;
   height: 300px;
   border-radius: var(--radius-full);
   background: var(--bg-surface);

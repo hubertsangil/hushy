@@ -36,11 +36,11 @@ export function meter(root: HTMLElement, name: string, idle: string, options: Me
   const { label = `${name} level`, scale = false, floor = FLOOR, height = position } = options;
   root.classList.add("meter");
   root.innerHTML = `
-    <div class="clip-box type-label" aria-hidden="true" hidden>!</div>
     <span class="meter-name type-caption" aria-hidden="true">${name}</span>
     <div class="meter-track" role="img" aria-label="${label}">
       <div class="meter-level"></div>
       <div class="meter-peak"></div>
+      <div class="clip-box" aria-hidden="true" hidden><svg class="icon" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2L8 2.5ZM8 6.5v3M8 11.5v.01"/></svg></div>
     </div>
     ${scale ? `<div class="meter-scale type-caption" aria-hidden="true"><span>0</span><span>-24</span><span>-60</span></div>` : ""}
     <span class="meter-reading type-label"></span>`;
@@ -78,6 +78,7 @@ export function meter(root: HTMLElement, name: string, idle: string, options: Me
           ? "Silent"
           : `${Math.round(shown) || 0} dB`;
     clipBox.hidden = !clipping;
+    root.classList.toggle("clipping", clipping);
     level.style.height = `${height(shown) * 100}%`;
     peakLine.hidden = height(peak) === 0;
     peakLine.style.bottom = `calc((100% - 2px) * ${height(peak)})`;
