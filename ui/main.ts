@@ -1,24 +1,27 @@
+// First, so the browser preview has its stand-in engine before anything asks it.
+import "./dev-engine";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "@fontsource-variable/geist";
 import "./tokens.css";
 import "./app.css";
+import { appearancePage, applyAppearance, type Appearance, type AppearanceCommand } from "./appearance";
+import { clipView, type Clip, type ClipCommand } from "./clip";
 import { dropdown, type Option } from "./dropdown";
+import { cueState } from "./sound";
 import { equalizer, type Band, type EqCommand } from "./eq";
 import { fader } from "./fader";
+import { hotkeyRows, hotkeyText, type HotkeyCommand, type HotkeyState } from "./hotkeys";
 import { field } from "./field";
+import { meshMotion } from "./mesh";
 import { meter, type Reading } from "./meter";
+import { presetRows, type PresetCommand } from "./presets";
+import { CABLE } from "./cable";
+import { setupView as setupGuide, type SetupState } from "./setup";
+import { describe, type StatusState } from "./status";
 
 /** Mirrors the engine's `State`. */
-interface State {
-  inputs: Option[];
-  outputs: Option[];
-  input: Option | null;
-  output: Option | null;
-  status: "idle" | "running" | "failed";
-  warning: string | null;
-  noise: boolean;
+interface State extends StatusState, HotkeyState, SetupState {
   strength: number;
   gain_db: number;
   gain_on: boolean;
@@ -36,10 +39,14 @@ interface State {
   limiter_on: boolean;
   limiter: { ceiling_db: number; release_ms: number };
   tone_curve: number[];
-  mute: boolean;
-  bypass: boolean;
-  cable: Option | null;
   default_mic: boolean;
+  presets: Option[];
+  preset: string | null;
+  preset_problem: string | null;
+  clip: Clip | null;
+  clip_processed: boolean;
+  clip_problem: string | null;
+  appearance: Appearance;
 }
 
 type Command =
@@ -62,6 +69,11 @@ type Command =
       value: number;
     }
   | EqCommand
+  | PresetCommand
+  | ClipCommand
+  | HotkeyCommand
+  | AppearanceCommand
+  | { type: "listen_to_inputs"; value: boolean }
   | { type: "refresh" };
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -69,10 +81,12 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.qu
 const headline = $("#headline");
 const detail = $("#detail");
 const mesh = $<HTMLButtonElement>("#mesh");
+const meshMoves = meshMotion(mesh.querySelector<SVGSVGElement>(".dots")!, () => current?.appearance.reduce_motion ?? false);
 const setupCable = $<HTMLButtonElement>("#setup-cable");
-const otherApps = $("#other-apps");
 const mute = $<HTMLButtonElement>("#mute");
 const bypass = $<HTMLButtonElement>("#bypass");
+const presetProblem = $("#preset-problem");
+const presetSlot = $(".status-preset");
 let current: State | null = null;
 /** Why the voice is too loud, while it is. */
 let tooLoud: string | null = null;
@@ -83,13 +97,15 @@ let sending: Promise<void> | null = null;
 
 /** One at a time, so that a dragged fader never builds up a backlog. */
 function send(command: Command) {
-  // Each band of the equalizer is a kind of its own.
+  // Each band of the equalizer is a kind of its own, and so is each preset.
   const kind =
     command.type === "set_band"
       ? `band ${command.value.index}`
       : command.type === "reset_band"
         ? `band ${command.value}`
-        : command.type;
+        : command.type.endsWith("_preset") || command.type.endsWith("_hotkey")
+          ? JSON.stringify(command)
+          : command.type;
   queued.set(kind, command);
   return (sending ??= (async () => {
     for (const [waiting, next] of queued) {
@@ -103,59 +119,62 @@ const refresh = () => send({ type: "refresh" });
 const showInput = dropdown($("#input"), "Microphone", refresh, (id) =>
   void send({ type: "select_input", value: id }),
 );
-const showOutput = dropdown($("#output"), "Output", refresh, (id) =>
-  void send({ type: "select_output", value: id }),
+const showOutput = dropdown(
+  $("#output"),
+  "Output device",
+  refresh,
+  (id) => void send({ type: "select_output", value: id }),
+  `Apps listen to the virtual cable. In your apps, choose ${CABLE.mic} as the microphone.`,
+);
+const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
+  void send({ type: "select_preset", value: id }),
+);
+const showClip = clipView($("#test"), (command) => void send(command));
+const showHotkeys = hotkeyRows($("#hotkey-rows"), $("#hotkey-problem"), (command) => void send(command));
+const showAppearance = appearancePage($("#settings-appearance"), (command) => void send(command));
+const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
+  void send(command),
 );
 
-/** The status headline and sentence, and whether the mesh shows noise cancelling at work. */
-function describe(state: State): { text: [string, string]; lit: boolean } {
-  const { inputs, outputs, input, output, status, warning, noise, cable } = state;
-  const missing = (device: Option | null, present: Option[]) =>
-    device !== null && !present.some((d) => d.id === device.id);
-  const dim = (text: [string, string]) => ({ text, lit: false });
-
-  if (status === "failed") {
-    if (missing(input, inputs)) {
-      return dim(["Microphone disconnected", `! Reconnect ${input!.name}, or choose another one below`]);
-    }
-    if (missing(output, outputs)) {
-      return dim(["Output disconnected", `! Reconnect ${output!.name}, or choose another one below`]);
-    }
-    return dim(["Audio could not start", `! ${warning}. Choose another device below`]);
-  }
-  if (!cable) return dim(["Virtual cable not found", "Apps cannot hear Hushy until you add it"]);
-  if (status === "idle") {
-    if (input) return dim(["Choose an output", "Pick where the sound goes to start audio"]);
-    if (output) return dim(["Choose a microphone", "Pick the microphone to start audio"]);
-    return dim(["Choose your devices", "Pick a microphone and an output to start audio"]);
-  }
-  const [title, sentence] = state.mute
-    ? ["Microphone muted", "Apps hear silence. Click Muted to unmute"]
-    : state.bypass
-      ? ["Bypass on", "Apps hear your raw microphone. Click Bypassed to return"]
-      : noise
-        ? ["Noise cancelling on", "Click the mesh to turn it off"]
-        : ["Noise cancelling off", "Click the mesh to turn it on"];
-  const trouble = warning ?? tooLoud;
-  return { text: [title, trouble ? `! ${trouble}` : sentence], lit: noise && !state.mute && !state.bypass };
-}
-
 function render(state: State) {
+  const before = current;
   current = state;
+  // A change nobody pressed for, such as a global hotkey, still gets its sound.
+  if (before) {
+    if (before.noise !== state.noise) cueState(state.noise ? "power-on" : "power-off");
+    else if (before.mute !== state.mute) cueState(state.mute ? "on" : "off");
+    else if (before.bypass !== state.bypass) cueState(state.bypass ? "on" : "off");
+    else if (before.preset !== state.preset) cueState("select");
+  }
+  applyAppearance(state.appearance);
+  showAppearance(state.appearance);
   showInput({ options: state.inputs, selected: state.input });
   showOutput({ options: state.outputs, selected: state.output });
-  const { text, lit } = describe(state);
+  const preset = state.presets.find((p) => p.id === state.preset) ?? null;
+  const nextKeys = hotkeyText(state.hotkeys, "next_preset");
+  showPreset({ options: state.presets, selected: preset, hint: nextKeys ? `${nextKeys} for next` : null });
+  showPresetRows({ presets: state.presets, preset: state.preset });
+  showHotkeys(state);
+  $("#export-preset").setAttribute("aria-label", preset ? `Export ${preset.name}` : "Export");
+  presetProblem.hidden = state.preset_problem === null;
+  presetProblem.textContent = state.preset_problem ? `! ${state.preset_problem}` : "";
+  const { text, lit } = describe(state, tooLoud);
   [headline.textContent, detail.textContent] = text;
   detail.classList.toggle("warning", text[1].startsWith("!"));
   mesh.setAttribute("aria-pressed", String(state.noise));
   mesh.classList.toggle("lit", lit);
   mesh.classList.toggle("muted", state.mute);
+  // Muted wins over bypass, as it does for the sound and the tray icon.
+  mesh.classList.toggle("bypass", state.bypass && !state.mute);
+  meshMoves.mode(lit ? "lit" : state.status === "failed" ? "apart" : "still");
   renderAdvanced(state, text);
   showSwitch(mute, state.mute, "Mute", "Muted");
   showSwitch(bypass, state.bypass, "Bypass", "Bypassed");
   setupCable.hidden = state.cable !== null;
-  otherApps.hidden = !(state.default_mic && state.status === "running");
-  renderSetup(state);
+  // The action takes the preset's place under the status.
+  presetSlot.hidden = state.cable === null;
+  setup.render(state);
+  showClip(state);
 }
 
 /** Says in words, not only by inversion, whether a switch is on. */
@@ -448,9 +467,8 @@ async function updateMeters() {
     $("#peak").textContent = peak.db > -120 ? `${Math.round(peak.db) || 0} dB` : "–";
     const latency = running && meters.latency_ms > 0 ? `${Math.round(meters.latency_ms)} ms` : "–";
     $("#latency").textContent = latency;
-    // The mesh follows the voice: dim in silence, full from -18 dB up.
-    const glow = Math.min(1, Math.max(0, (input.db + 60) / 42));
-    mesh.style.setProperty("--mesh-glow", String(0.45 + 0.55 * glow));
+    // The mesh follows the voice, and its outer ring the noise taken away.
+    meshMoves.level(input.db, running ? meters.removed_db : 0);
     // Lowering the gain cannot help a microphone that clips by itself.
     const loud = input.clipping
       ? "Your microphone is too loud. Lower its level in your sound settings"
@@ -468,21 +486,37 @@ async function updateMeters() {
 
 setInterval(() => void updateMeters(), 1000 / 30);
 
-// The views, and the cable setup.
+// The views, Settings, and the cable setup.
 
 const simpleView = $("#simple");
 const advancedView = $("#advanced");
+const setupView = $("#setup");
+const settingsView = $("#settings");
+const testView = $("#test");
+const openTest = $<HTMLButtonElement>("#open-test");
 const views = $("#views");
+const viewName = $("#view-name");
+const done = $<HTMLButtonElement>("#done");
+const openSettings = $<HTMLButtonElement>("#open-settings");
+const settingsPages = $("#settings-pages");
+const showGeneral = $<HTMLButtonElement>("#show-general");
+const showAppearancePage = $<HTMLButtonElement>("#show-appearance");
 let advanced = false;
+/** The sub-view open over the main views, if any. */
+let subView: HTMLElement | null = null;
 
-/** The selectors and switches are the same elements in both views, moved over. */
+/**
+ * The selectors and switches are the same elements in both views, moved over.
+ * Microphone and output are in the Simple view's bottom bar and the Advanced
+ * view's top bar; the preset sits under the status in Simple.
+ */
 function arrange() {
-  const [input, output, switches] = [$("#input"), $("#output"), $(".switches")];
+  const [input, preset, output, switches] = [$("#input"), $("#preset"), $("#output"), $(".switches")];
   if (advanced) {
-    $(".top-bar").prepend(input);
+    $(".top-bar").prepend(input, output, preset);
     $(".top-bar").append(switches);
-    $("#send-to").append(output);
   } else {
+    presetSlot.append(preset);
     $(".bottom-bar").append(input, output, switches);
   }
   $("#show-simple").setAttribute("aria-pressed", String(!advanced));
@@ -499,35 +533,135 @@ function showView(toAdvanced: boolean) {
 $("#show-simple").addEventListener("click", () => showView(false));
 $("#show-advanced").addEventListener("click", () => showView(true));
 
-const setupView = $("#setup");
-const viewName = $("#view-name");
-const done = $<HTMLButtonElement>("#done");
-
-function showSetup(open: boolean) {
-  simpleView.hidden = open || advanced;
-  advancedView.hidden = open || !advanced;
-  views.hidden = open;
-  setupView.hidden = !open;
-  viewName.hidden = !open;
-  done.hidden = !open;
-  (open ? $("#download") : setupCable.hidden ? mesh : setupCable).focus();
+/** Opens a sub-view in place of the main views, or closes it with `null`. */
+function showSubView(view: HTMLElement | null, name = "") {
+  const from = subView;
+  subView = view;
+  arrange();
+  simpleView.hidden = view !== null || advanced;
+  advancedView.hidden = view !== null || !advanced;
+  setupView.hidden = view !== setupView;
+  settingsView.hidden = view !== settingsView;
+  testView.hidden = view !== testView;
+  views.hidden = view !== null;
+  settingsPages.hidden = view !== settingsView;
+  openSettings.hidden = view !== null;
+  openTest.hidden = view !== null;
+  viewName.hidden = view === null;
+  viewName.textContent = name;
+  done.hidden = view === null;
+  if (from === setupView && view !== setupView) setup.close();
+  // Setup focuses its own step.
+  if (view === setupView) return;
+  if (view === settingsView) {
+    // Settings opens on General.
+    showSettingsPage(false);
+    $<HTMLElement>("#preset-rows [aria-current] button").focus();
+  }
+  else if (view === testView) $("#clip-main").focus();
+  else if (from === settingsView) openSettings.focus();
+  else if (from === testView) openTest.focus();
+  else (setupCable.hidden ? mesh : setupCable).focus();
 }
 
-function renderSetup({ cable }: State) {
-  $("#cable-status").textContent = cable ? `${cable.name} is installed` : "VB-CABLE is not installed";
-  $("#cable-icon").innerHTML = cable ? `<path d="m3 8.5 3.5 3.5L13 5" />` : `<path d="m4 4 8 8M12 4l-8 8" />`;
+/** General or Appearance, in Settings. */
+function showSettingsPage(appearance: boolean) {
+  $("#settings-general").hidden = appearance;
+  $("#settings-appearance").hidden = !appearance;
+  showGeneral.setAttribute("aria-pressed", String(!appearance));
+  showAppearancePage.setAttribute("aria-pressed", String(appearance));
 }
+showGeneral.addEventListener("click", () => showSettingsPage(false));
+showAppearancePage.addEventListener("click", () => showSettingsPage(true));
+
+/** Listening is asked for only when it changes, as it opens every microphone. */
+let listening = false;
+const setup = setupGuide(
+  setupView,
+  $<HTMLElement>("#mesh").querySelector("svg")!,
+  (id) => send({ type: "select_input", value: id }),
+  (on) => {
+    if (on !== listening) void send({ type: "listen_to_inputs", value: on });
+    listening = on;
+  },
+  () => showSubView(null),
+);
+
+/** The first start's guide, or with `cableOnly` the cable step alone. */
+function showSetup(cableOnly: boolean) {
+  if (!current) return;
+  showSubView(setupView, "Setup");
+  // The guide has Back and Continue in place of Done.
+  done.hidden = !cableOnly;
+  setup.open(current, cableOnly);
+}
+
+openSettings.addEventListener("click", () => {
+  showSubView(settingsView, "Settings");
+  // Asked each time, as the user can also change it in the system's settings.
+  void invoke<boolean>("start_with_computer").then(showAutostart, showAutostartProblem);
+});
+
+const autostart = $<HTMLButtonElement>("#autostart");
+const autostartProblem = $("#autostart-problem");
+function showAutostart(on: boolean) {
+  autostart.setAttribute("aria-checked", String(on));
+  autostartProblem.hidden = true;
+}
+function showAutostartProblem(error: unknown) {
+  autostartProblem.hidden = false;
+  autostartProblem.textContent = `! Could not change this: ${error}`;
+}
+autostart.addEventListener("click", () => {
+  const on = autostart.getAttribute("aria-checked") !== "true";
+  void invoke<boolean>("set_start_with_computer", { on }).then(showAutostart, showAutostartProblem);
+});
+openTest.addEventListener("click", () => showSubView(testView, "Test"));
+$("#new-preset").addEventListener("click", () => void send({ type: "create_preset" }));
+$("#import-preset").addEventListener("click", async () => render(await invoke<State>("import_preset")));
+$("#export-preset").addEventListener("click", async () => {
+  if (current?.preset) render(await invoke<State>("export_preset", { id: current.preset }));
+});
 
 setupCable.addEventListener("click", () => showSetup(true));
-done.addEventListener("click", () => showSetup(false));
-$("#download").addEventListener("click", () => void invoke("open_cable_download"));
+done.addEventListener("click", () => {
+  // Leaving the Test view ends a recording or playback; the clip stays.
+  const clip = current?.clip;
+  if (subView === testView && (clip?.recording || clip?.playing)) void send({ type: "stop_clip" });
+  showSubView(null);
+});
+
+// Esc closes Settings, Test or the cable step as Done does, unless something
+// inside used it first: a menu, a typed value, new keys or a dialog.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || done.hidden) return;
+  if (document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  done.click();
+});
+
+/** While the clip records or plays, its time and waveform move on their own. */
+setInterval(async () => {
+  const clip = current?.clip;
+  if (sending || document.hidden || !(clip?.recording || clip?.playing)) return;
+  const state = await invoke<State>("state");
+  if (!sending) render(state);
+}, 50);
 $("#check").addEventListener("click", () => void refresh());
 
-const appWindow = getCurrentWindow();
+const appWindow = getCurrentWebviewWindow();
 $("#minimize").addEventListener("click", () => void appWindow.minimize());
+// Closing the window keeps the audio running: Hushy stays in the tray.
 $("#close").addEventListener("click", () => void appWindow.close());
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-// What the engine changed on its own: a device gone or back, a restart.
-void listen<State>("state", (event) => render(event.payload));
-void invoke<State>("state").then(render);
+// What changed elsewhere: a device gone or back, a restart, or the tray popup.
+// A change of this window's own is ahead of it, and renders when it returns.
+void appWindow.listen<State>("state", (event) => {
+  if (!sending) render(event.payload);
+});
+// A first start, with no microphone chosen yet, opens the guide.
+void invoke<State>("state").then((state) => {
+  render(state);
+  if (state.input === null) showSetup(false);
+});

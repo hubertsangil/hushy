@@ -33,11 +33,11 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-size-caption: 11px;
-  --font-tracking-caption: -0.22px;
+  --font-tracking-caption: 0;
   --font-size-body: 13px;
-  --font-tracking-body: -0.39px;
+  --font-tracking-body: 0;
   --font-size-subtitle: 15px;
-  --font-tracking-subtitle: -0.6px;
+  --font-tracking-subtitle: 0;
   --font-size-title: 20px;
   --font-tracking-title: -1px;
   --font-size-headline: 28px;
@@ -61,6 +61,11 @@
   --meter-track: var(--color-gray-800);
   --meter-fill: var(--color-white);
   --focus-ring: var(--color-white);
+  /* How far a control's own fill moves toward its text color on hover and
+     press. Not in the Penpot file yet. The press is capped so --text-secondary
+     still passes 4.5:1 on it (scripts/contrast.mjs). */
+  --state-hover: 7%;
+  --state-press: 11%;
 }
 
 :root[data-theme="light"] {
@@ -77,6 +82,22 @@
   --meter-track: var(--color-gray-200);
   --meter-fill: var(--color-black);
   --focus-ring: var(--color-black);
+  --state-hover: 7%;
+  --state-press: 12%;
+}
+
+/* High contrast, over either theme: brighter secondary text, and a stronger
+   line for selection and for the outlines it adds to controls (app.css).
+   Not in the Penpot file yet. */
+:root[data-contrast="more"],
+:root[data-theme="dark"][data-contrast="more"] {
+  --text-secondary: var(--color-gray-300);
+  --border-strong: var(--color-gray-400);
+}
+
+:root[data-theme="light"][data-contrast="more"] {
+  --text-secondary: var(--color-gray-700);
+  --border-strong: var(--color-gray-600);
 }
 
 .type-caption {
@@ -114,7 +135,7 @@
 .type-title {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-title);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--font-tracking-title);
   line-height: 1.25;
 }
@@ -122,7 +143,7 @@
 .type-headline {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-headline);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--font-tracking-headline);
   line-height: 1.15;
 }

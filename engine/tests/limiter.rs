@@ -11,7 +11,7 @@ const MS: usize = RATE as usize / 1000;
 
 /// An engine passing `usb` to `speakers`, nothing but the limiter at work.
 fn setup() -> (FakeDevices, tempfile::TempDir, Engine) {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "speakers");
     engine.send(Command::SetNoise(false));
@@ -289,7 +289,7 @@ fn the_limiter_is_remembered_after_a_restart() {
 
 #[test]
 fn settings_from_before_the_compressor_and_limiter_still_load() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let old = r#"{
         "input": { "id": "usb", "name": "USB Microphone" },
         "output": { "id": "speakers", "name": "Speakers" },

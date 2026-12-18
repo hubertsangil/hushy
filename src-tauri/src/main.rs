@@ -1,12 +1,29 @@
-//! The window: a client of the engine's control interface, with no audio logic of its own.
+//! The window and the tray: clients of the engine's control interface, with no
+//! audio logic of their own. Hushy keeps running in the tray with no window open.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// Runs only on macOS; built everywhere so that its checks compile and test.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod blackhole;
+mod hotkeys;
+mod tray;
+
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use hushy_engine::{Command, Devices, Engine, Meters, State, SystemDevices};
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+use hushy_engine::{Command, Devices, Engine, InputLevel, Meters, State, SystemDevices};
+use tauri::{
+    AppHandle, Emitter, EventTarget, Manager, RunEvent, WebviewWindowBuilder, WindowEvent,
+};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_dialog::DialogExt;
+
+/// The main window's label, as in tauri.conf.json.
+const MAIN: &str = "main";
+/// Given when the computer starts Hushy: it starts in the tray, without the window.
+const BACKGROUND: &str = "--background";
 
 #[tauri::command]
 fn state(engine: tauri::State<Mutex<Engine>>) -> State {
@@ -14,20 +31,224 @@ fn state(engine: tauri::State<Mutex<Engine>>) -> State {
 }
 
 #[tauri::command]
-fn send(engine: tauri::State<Mutex<Engine>>, command: Command) -> State {
+fn send(
+    app: AppHandle,
+    window: tauri::Window,
+    engine: tauri::State<Mutex<Engine>>,
+    command: Command,
+) -> State {
     let mut engine = engine.lock().unwrap();
     engine.send(command);
-    engine.state()
+    let state = engine.state();
+    changed(&app, &state, Some(window.label()), true);
+    state
 }
 
-/// Asked for 30 times a second by the window.
+/// A state to show in the tray icon and, if `emit`, in the windows other than
+/// `from`, which has it as its answer.
+struct Change {
+    state: State,
+    from: Option<String>,
+    emit: bool,
+}
+
+/// Queues a change for `show_changes`. Called with the engine locked, so
+/// changes queue in the order the engine made them; sending never waits.
+fn changed(app: &AppHandle, state: &State, from: Option<&str>, emit: bool) {
+    let change = Change {
+        state: state.clone(),
+        from: from.map(str::to_owned),
+        emit,
+    };
+    // Failing only means Hushy is ending.
+    let _ = app.state::<Sender<Change>>().send(change);
+}
+
+/// Shows the changes on a thread of its own, holding no lock: the tray and the
+/// windows wait for the main thread, which takes the engine's lock for commands.
+/// Changes that queued up meanwhile are shown at once, as the newest.
+fn show_changes(app: AppHandle, mut painter: tray::Painter, changes: Receiver<Change>) {
+    while let Ok(first) = changes.recv() {
+        let mut latest = first.state;
+        // The window that has every emitted change as its answer, if one does.
+        let mut skip: Option<Option<String>> = first.emit.then_some(first.from);
+        for change in changes.try_iter() {
+            latest = change.state;
+            if change.emit {
+                skip = match skip {
+                    Some(from) if from != change.from => Some(None),
+                    None => Some(change.from),
+                    same => same,
+                };
+            }
+        }
+        painter.show(&app, &latest);
+        let Some(skip) = skip else {
+            continue;
+        };
+        for label in app.webview_windows().into_keys() {
+            if Some(&label) != skip.as_ref() {
+                // Failing only means the window has just closed.
+                let _ = app.emit_to(EventTarget::WebviewWindow { label }, "state", &latest);
+            }
+        }
+    }
+}
+
+/// Opens the window, or brings it to the front.
+fn open_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let config = app.config().app.windows.iter().find(|w| w.label == MAIN);
+    let built = config.map(|config| WebviewWindowBuilder::from_config(app, config)?.build());
+    if let Some(Err(error)) = built {
+        eprintln!("could not open the window: {error}");
+    }
+}
+
+/// From an event handler, where building a window can deadlock on Windows.
+fn open_window_soon(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || open_window(&app));
+}
+
+/// From the tray popup. Async, as building a window in a sync command can
+/// deadlock on Windows.
+#[tauri::command]
+async fn open_hushy(app: AppHandle) {
+    if let Some(popup) = app.get_webview_window(tray::POPUP) {
+        let _ = popup.hide();
+    }
+    open_window(&app);
+}
+
+/// From the tray popup: stops the audio, gives apps their default microphone
+/// back (on `RunEvent::Exit`) and ends Hushy.
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// Whether the computer starts Hushy when the user signs in.
+#[tauri::command]
+fn start_with_computer(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch()
+        .is_enabled()
+        .map_err(|error| error.to_string())
+}
+
+/// For the current user only, so it needs no administrator rights.
+#[tauri::command]
+fn set_start_with_computer(app: AppHandle, on: bool) -> Result<bool, String> {
+    let autostart = app.autolaunch();
+    let changed = if on {
+        autostart.enable()
+    } else {
+        autostart.disable()
+    };
+    changed.map_err(|error| error.to_string())?;
+    autostart.is_enabled().map_err(|error| error.to_string())
+}
+
+/// Asks where to save a preset, then has the engine write it there.
+/// Async, so the dialog waits on a thread of its own and not the window's.
+#[tauri::command]
+async fn export_preset(
+    app: AppHandle,
+    window: tauri::Window,
+    engine: tauri::State<'_, Mutex<Engine>>,
+    id: String,
+) -> Result<State, String> {
+    let presets = engine.lock().unwrap().state().presets;
+    let name = presets.iter().find(|p| p.id == id).map(|p| p.name.clone());
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Export preset")
+        .set_file_name(format!("{}.json", name.unwrap_or_default()))
+        .add_filter("Hushy preset", &["json"])
+        .blocking_save_file();
+    send_path(&app, &window, &engine, picked, |path| {
+        Command::ExportPreset { id, path }
+    })
+}
+
+/// Asks for a preset file, then has the engine add it.
+#[tauri::command]
+async fn import_preset(
+    app: AppHandle,
+    window: tauri::Window,
+    engine: tauri::State<'_, Mutex<Engine>>,
+) -> Result<State, String> {
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Import preset")
+        .add_filter("Hushy preset", &["json"])
+        .blocking_pick_file();
+    send_path(&app, &window, &engine, picked, Command::ImportPreset)
+}
+
+/// Sends the command for a picked file. Nothing picked changes nothing.
+fn send_path(
+    app: &AppHandle,
+    window: &tauri::Window,
+    engine: &Mutex<Engine>,
+    picked: Option<tauri_plugin_dialog::FilePath>,
+    command: impl FnOnce(std::path::PathBuf) -> Command,
+) -> Result<State, String> {
+    let Some(picked) = picked else {
+        return Ok(engine.lock().unwrap().state());
+    };
+    let path = picked.into_path().map_err(|error| error.to_string())?;
+    let mut engine = engine.lock().unwrap();
+    engine.send(command(path));
+    let state = engine.state();
+    changed(app, &state, Some(window.label()), true);
+    Ok(state)
+}
+
+/// Asked for 30 times a second by the window and the tray popup while they show.
 #[tauri::command]
 fn meters(engine: tauri::State<Mutex<Engine>>) -> Meters {
     engine.lock().unwrap().meters()
 }
 
-/// Opens the virtual cable's download page in the browser. Hushy itself
-/// never goes online.
+/// Asked for 30 times a second by Setup while it shows the microphones.
+#[tauri::command]
+fn input_levels(engine: tauri::State<Mutex<Engine>>) -> Vec<InputLevel> {
+    engine.lock().unwrap().input_levels()
+}
+
+/// Downloads and installs BlackHole, the virtual cable on macOS, telling
+/// `progress` each stage. The only time Hushy goes online, and only at the
+/// user's click in Setup. The watch loop then finds the new device.
+#[tauri::command]
+async fn install_cable(
+    progress: tauri::ipc::Channel<blackhole::Progress>,
+) -> Result<(), blackhole::Failure> {
+    #[cfg(target_os = "macos")]
+    {
+        let install = move || blackhole::install(|stage| drop(progress.send(stage)));
+        tauri::async_runtime::spawn_blocking(install)
+            .await
+            .map_err(|error| blackhole::Failure::Failed(error.to_string()))?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        drop(progress);
+        Err(blackhole::Failure::Failed("Only macOS installs BlackHole".into()))
+    }
+}
+
+/// Opens the virtual cable's download page in the browser: VB-CABLE's on
+/// Windows, where Hushy does not download it itself.
 #[tauri::command]
 fn open_cable_download() -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -43,22 +264,19 @@ fn open_cable_download() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// Lets the engine look after its devices once a second, and tells the window
-/// what that changed.
+/// Lets the engine look after its devices once a second, and tells the tray
+/// and the windows what that changed. The tray icon also follows the taskbar's
+/// theme, which can change at any time.
 fn watch(app: AppHandle) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
-        let (before, after) = {
-            let engine = app.state::<Mutex<Engine>>();
-            let mut engine = engine.lock().unwrap();
-            let before = engine.state();
-            engine.send(Command::Watch);
-            (before, engine.state())
-        };
-        if before != after {
-            // Failing only means the window is gone, and the app with it.
-            let _ = app.emit("state", after);
-        }
+        let engine = app.state::<Mutex<Engine>>();
+        let mut engine = engine.lock().unwrap();
+        let before = engine.state();
+        engine.send(Command::Watch);
+        let after = engine.state();
+        // Unchanged, it still lets the icon follow the theme.
+        changed(&app, &after, None, before != after);
     }
 }
 
@@ -92,15 +310,44 @@ fn main() {
         std::process::exit(code);
     }
     let started = Instant::now();
+    let background = std::env::args().any(|arg| arg == BACKGROUND);
+    let registered = hotkeys::Registered::default();
+    let for_engine = registered.clone();
     tauri::Builder::default()
+        // First, so that a second Hushy hands over before it starts any audio:
+        // two would fight over the microphone and the cable.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            open_window_soon(app)
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(hotkeys::plugin(registered))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                // The installer's hooks.nsh removes the entry by this name.
+                .app_name("Hushy")
+                .arg(BACKGROUND)
+                .build(),
+        )
         .setup(move |app| {
-            let engine = Engine::new(SystemDevices, app.path().app_data_dir()?);
+            let mut engine = Engine::new(SystemDevices, app.path().app_data_dir()?);
+            let state = engine.state();
             eprintln!(
                 "engine ready: {:?} after {} ms",
-                engine.state().status,
+                state.status,
                 started.elapsed().as_millis()
             );
+            // On the main thread, as the hotkey plugin needs.
+            engine.use_hotkeys(hotkeys::SystemHotkeys::new(app.handle(), for_engine));
+            let state = engine.state();
             app.manage(Mutex::new(engine));
+            let painter = tray::create(app.handle(), &state)?;
+            let (sender, changes) = std::sync::mpsc::channel();
+            app.manage(sender);
+            let handle = app.handle().clone();
+            std::thread::spawn(move || show_changes(handle, painter, changes));
+            if !background {
+                open_window(app.handle());
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || watch(handle));
             Ok(())
@@ -109,13 +356,41 @@ fn main() {
             state,
             send,
             meters,
-            open_cable_download
+            input_levels,
+            export_preset,
+            import_preset,
+            open_cable_download,
+            install_cable,
+            open_hushy,
+            quit,
+            start_with_computer,
+            set_start_with_computer
         ])
         .build(tauri::generate_context!())
         .expect("could not start Hushy")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                app.state::<Mutex<Engine>>().lock().unwrap().quit();
+        .run(|app, event| match event {
+            // The last window closed: the audio keeps running, and Hushy stays
+            // in the tray. Only Quit, which gives a code, ends it.
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            RunEvent::Exit => app.state::<Mutex<Engine>>().lock().unwrap().quit(),
+            // A window closed while recording new keys: the hotkeys act again.
+            // Closed in Setup, it lets go of the microphones it listened to.
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } if label == MAIN => {
+                let engine = app.state::<Mutex<Engine>>();
+                let mut engine = engine.lock().unwrap();
+                if engine.state().recording_hotkey.is_some() {
+                    engine.send(Command::RecordHotkey(None));
+                }
+                engine.send(Command::ListenToInputs(false));
             }
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => open_window_soon(app),
+            _ => {}
         });
 }

@@ -8,7 +8,7 @@ use support::*;
 #[test]
 fn selecting_a_microphone_and_an_output_passes_audio_through_unchanged() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
 
@@ -25,7 +25,7 @@ fn selecting_a_microphone_and_an_output_passes_audio_through_unchanged() {
 #[test]
 fn state_lists_every_microphone_and_output_before_anything_is_selected() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let engine = Engine::new(fake, settings.path());
 
     let state = engine.state();
@@ -41,7 +41,7 @@ fn state_lists_every_microphone_and_output_before_anything_is_selected() {
 #[test]
 fn refresh_lists_a_microphone_plugged_in_later() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
 
@@ -54,7 +54,7 @@ fn refresh_lists_a_microphone_plugged_in_later() {
 #[test]
 fn a_stereo_output_gets_the_microphone_on_both_channels() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
@@ -72,7 +72,7 @@ fn a_stereo_output_gets_the_microphone_on_both_channels() {
 #[test]
 fn a_stereo_microphone_is_mixed_down_evenly() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
@@ -89,7 +89,7 @@ fn a_stereo_microphone_is_mixed_down_evenly() {
 fn the_output_runs_at_the_microphones_sample_rate() {
     let fake = FakeDevices::standard();
     fake.set_rate("usb", 44_100);
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
 
@@ -101,7 +101,7 @@ fn the_output_runs_at_the_microphones_sample_rate() {
 #[test]
 fn choosing_another_microphone_closes_the_first() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
@@ -120,7 +120,7 @@ fn choosing_another_microphone_closes_the_first() {
 #[test]
 fn audio_that_piles_up_is_skipped_so_delay_stays_bounded() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
@@ -139,7 +139,7 @@ fn audio_that_piles_up_is_skipped_so_delay_stays_bounded() {
 #[test]
 fn audio_that_arrives_before_the_output_starts_is_not_kept_as_delay() {
     let fake = FakeDevices::standard();
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
     select(&mut engine, "usb", "speakers");
@@ -159,7 +159,7 @@ fn audio_that_arrives_before_the_output_starts_is_not_kept_as_delay() {
 fn a_device_that_cannot_open_is_reported() {
     let fake = FakeDevices::standard();
     fake.break_device("speakers");
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     engine.send(Command::SetNoise(false));
 

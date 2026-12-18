@@ -1,6 +1,8 @@
 :root {
   /* The bundled font files register under this name. */
   --font-family-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+  /* Motion: things that answer the user start fast and settle. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [hidden] {
@@ -24,6 +26,7 @@ body {
 }
 
 button {
+  cursor: pointer;
   border: 0;
   background: none;
   color: inherit;
@@ -51,8 +54,8 @@ button {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 44px; /* 43 plus the 1 px divider */
-  padding: 0 var(--space-2) 0 18px;
+  height: 52px; /* 51 plus the 1 px divider */
+  padding: 0 var(--space-3) 0 var(--space-4);
   border-bottom: var(--border-thin) solid var(--border-subtle);
 }
 
@@ -66,20 +69,32 @@ button {
   pointer-events: none;
 }
 
+.lockup {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+
+.brand .view-name {
+  margin-left: var(--space-1);
+}
+
 .window-buttons {
   display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .icon-button {
   display: grid;
   place-items: center;
-  width: var(--size-control-sm);
-  height: var(--size-control-sm);
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
 
-.icon-button:hover {
+.icon-button:hover:not(:disabled) {
   color: var(--text-primary);
 }
 
@@ -122,7 +137,7 @@ main {
 }
 
 .title-button {
-  height: var(--size-control-sm);
+  height: 36px;
   margin-right: var(--space-2);
 }
 
@@ -130,12 +145,12 @@ main {
    status, between the input and output meters. */
 #simple {
   position: relative;
-  padding-top: 74px;
+  padding-top: 42px;
 }
 
 .meter,
 .fader {
-  --track: 284px;
+  --track: 340px;
   position: relative;
   width: 64px;
   height: calc(var(--track) + 51px);
@@ -198,7 +213,7 @@ main {
   position: absolute;
   top: 24px;
   left: 48px;
-  height: 284px;
+  height: var(--track);
   color: var(--text-secondary);
   text-align: left;
 }
@@ -214,11 +229,11 @@ main {
 }
 
 .meter-scale span:nth-child(2) {
-  top: 136px;
+  top: calc(var(--track) / 2 - 6px);
 }
 
 .meter-scale span:nth-child(3) {
-  top: 270px;
+  top: calc(var(--track) - 14px);
 }
 
 .meter-reading {
@@ -253,10 +268,60 @@ main {
   display: grid;
   place-items: center;
   width: 300px;
+  transform-origin: left center;
+  animation: clip-in 200ms var(--ease-out);
+}
+
+.clip-box::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: calc(100% - 1px); /* overlaps the box by 1 px so no seam shows */
+  width: 13px;
+  height: 12px;
+  background: var(--action-bg);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.meter:has(.meter-scale) .clip-box {
+  right: calc(100% + 17px);
+  left: auto;
+  transform-origin: right center;
+}
+
+.meter:has(.meter-scale) .clip-box::before {
+  right: auto;
+  left: calc(100% - 1px);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.clip-box[hidden] {
+  display: none;
+}
+
+.meter.clipping .meter-track {
+  outline: var(--border-thick) solid var(--action-bg);
+  outline-offset: 3px;
+}
+
+@keyframes clip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+:root[data-motion="reduce"] .clip-box {
+  animation: none;
   height: 300px;
   border-radius: var(--radius-full);
   background: var(--bg-surface);
   color: var(--text-disabled);
+  transition: transform 120ms var(--ease-out);
+}
+
+.mesh:active {
+  transform: scale(0.97);
 }
 
 .mesh.lit {
@@ -270,19 +335,85 @@ main {
   fill: currentColor;
 }
 
-/* Across the dots while muted. */
+/* Muted: the dots settle a little smaller under the slash. */
+.mesh .dots {
+  transition: transform 200ms var(--ease-out);
+}
+
+.mesh.muted .dots {
+  transform: scale(0.94);
+}
+
+/* ui/mesh.ts scales and fades each ring around the center of the mesh.
+   Turning on lights the rings from the center out; turning off dims them all
+   at once, and faster. */
+.mesh .ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  color: inherit;
+  transition: color 150ms ease;
+}
+
+.mesh.lit .ring {
+  transition-duration: 250ms;
+}
+
+.mesh.lit .ring:nth-child(2) {
+  transition-delay: 40ms;
+}
+
+.mesh.lit .ring:nth-child(3) {
+  transition-delay: 70ms;
+}
+
+.mesh.lit .ring:nth-child(4) {
+  transition-delay: 90ms;
+}
+
+/* Bypass: the dots hollow into rings, as on the tray icon. */
+.mesh .dots circle {
+  stroke: currentColor;
+  stroke-width: 0;
+  transition:
+    fill-opacity 200ms var(--ease-out),
+    stroke-width 200ms var(--ease-out);
+}
+
+.mesh.bypass .dots circle {
+  fill-opacity: 0;
+  stroke-width: 3;
+}
+
+/* Across the dots while muted. It draws in from the bottom left and pulls back
+   faster, then hides, since a round cap still shows a dot at no length. */
 .mesh .slash {
-  display: none;
+  /* Above the dots: their transforms and opacity paint them over a plain sibling. */
+  position: relative;
+  z-index: 1;
   width: 300px;
   height: 300px;
   fill: none;
   stroke: var(--text-primary);
   stroke-width: 8;
   stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0s 150ms;
+}
+
+.mesh .slash path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 150ms var(--ease-out);
 }
 
 .mesh.muted .slash {
-  display: block;
+  opacity: 1;
+  transition: none;
+}
+
+.mesh.muted .slash path {
+  stroke-dashoffset: 0;
+  transition-duration: 200ms;
 }
 
 .slash .slash-halo {
@@ -290,19 +421,50 @@ main {
   stroke-width: 20;
 }
 
-/* Set from the input level while the mesh is lit. */
-.mesh.lit svg {
-  opacity: var(--mesh-glow, 1);
-}
-
 .status {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  height: 100px; /* holds the cable button, so the mesh never moves */
+  height: 114px; /* holds the preset or the cable button, so the mesh never moves */
   margin-top: 22px;
   text-align: center;
+}
+
+/* The preset, a pill under the sentence. Its key shows in its menu. */
+.status-preset {
+  margin-top: 10px;
+}
+
+.status-preset[hidden] {
+  display: none;
+}
+
+.status-preset #preset {
+  width: auto;
+}
+
+.status-preset #preset .dropdown-button {
+  width: auto;
+  height: 32px;
+  padding: 0 var(--space-3);
+}
+
+.status-preset #preset .dropdown-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.status-preset #preset .dropdown-text .type-label {
+  max-width: 160px;
+}
+
+/* Opens upward over the mesh, centered on the pill. */
+.status-preset #preset .menu {
+  left: 50%;
+  margin-left: -120px;
+  transform-origin: bottom center;
 }
 
 .status p {
@@ -315,7 +477,7 @@ main {
 }
 
 .status .button {
-  margin-top: -6px;
+  margin-top: 10px; /* where the preset would be */
   width: 120px;
   padding: 0;
 }
@@ -392,6 +554,365 @@ main {
   padding-left: var(--space-5);
 }
 
+/* The guide of the first start (setup-*.png): progress marks, one step, and
+   Back and Continue along the bottom of the 600 wide column. "Set up cable"
+   shows the cable step alone, without marks or buttons. */
+.setup {
+  padding: calc(var(--space-5) + var(--space-1)) var(--space-7) calc(var(--space-6) + var(--space-2));
+}
+
+.setup-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+.step-marks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+}
+
+.setup.alone {
+  padding-top: var(--space-7);
+}
+
+.setup:not(.alone) .setup-heading {
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.marks {
+  display: flex;
+  gap: 6px;
+}
+
+.marks span {
+  width: 20px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+}
+
+.marks span.reached {
+  background: var(--text-primary);
+}
+
+/* The mark just reached fills from the left. */
+.marks span.arrived {
+  transform-origin: left center;
+  animation: mark-fill 250ms var(--ease-out) both;
+}
+
+@keyframes mark-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.mic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 600px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mic-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: 72px;
+  padding: 0 var(--space-5) 0 var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.mic-row[aria-checked="true"] {
+  border: var(--border-thin) solid var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--border-thin) solid var(--text-primary);
+  border-radius: var(--radius-full);
+}
+
+[aria-checked="true"] > .radio::after {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  content: "";
+}
+
+.mic-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-left: var(--space-2);
+}
+
+.mic-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mic-text .type-caption {
+  color: var(--text-secondary);
+}
+
+/* The horizontal level meter of a setup row. */
+.row-level {
+  flex: none;
+  width: 136px;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.row-level span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--meter-fill);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.setup-note {
+  width: 600px;
+  margin-top: var(--space-4);
+  padding-left: var(--space-5);
+  color: var(--text-primary);
+}
+
+.setup-buttons {
+  display: flex;
+  justify-content: space-between;
+  width: 600px;
+}
+
+.setup-buttons .button {
+  width: 112px;
+}
+
+.setup-buttons .button.primary {
+  width: 160px;
+  margin-left: auto;
+}
+
+.ready {
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  text-align: center;
+}
+
+.ready p {
+  color: var(--text-secondary);
+}
+
+.ready-mesh svg {
+  display: block;
+  width: 144px;
+  height: 144px;
+  fill: var(--text-primary);
+}
+
+/* Shown once at the end of setup: the rings light from the center out, as the
+   hero mesh does when it turns on. It does not loop. */
+.ready-mesh .ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: ready-ring 300ms var(--ease-out) both;
+}
+
+.ready-mesh .ring:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.ready-mesh .ring:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.ready-mesh .ring:nth-child(4) {
+  animation-name: ready-ring-outer;
+  animation-delay: 90ms;
+}
+
+@keyframes ready-ring {
+  from {
+    opacity: 0.2;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes ready-ring-outer {
+  from {
+    opacity: 0.2;
+    transform: scale(0.9);
+  }
+  70% {
+    transform: scale(1.03);
+  }
+}
+
+.ready .cable-name {
+  display: grid;
+  place-items: center;
+  width: 280px;
+  min-height: 48px;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Sub-views: Test. The clip's waveform, the raw/processed switch and the
+   record, play and delete buttons, centered. */
+.test {
+  padding-bottom: var(--space-6);
+}
+
+.test-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  text-align: center;
+}
+
+.test-heading p,
+.clip-note {
+  color: var(--text-secondary);
+}
+
+.test-heading p.warning {
+  color: var(--text-primary);
+}
+
+.waveform {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 224px;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.waveform-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 168px;
+}
+
+.waveform-bars span {
+  flex: none;
+  width: 4px;
+  min-height: 4px;
+  border-radius: 2px;
+  background: var(--text-disabled);
+}
+
+.waveform-bars span.played {
+  background: var(--text-primary);
+}
+
+.waveform-area {
+  position: relative;
+}
+
+.playhead {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  bottom: calc(-1 * var(--space-2));
+  width: 2px;
+  background: var(--text-primary);
+  transform: translateX(-1px);
+}
+
+.waveform-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.waveform-times .clip-at {
+  color: var(--text-primary);
+}
+
+.segmented.clip-versions {
+  position: relative; /* anchors its pill; left: auto keeps it in place */
+  left: auto;
+  width: 248px;
+  height: var(--size-control-md);
+  margin-top: var(--space-5);
+  transform: none;
+}
+
+.clip-buttons {
+  display: grid;
+  grid-template-columns: 120px 64px 120px;
+  gap: var(--space-4);
+  align-items: center;
+  margin-top: var(--space-6);
+}
+
+.clip-buttons .button {
+  padding: 0;
+}
+
+#clip-again {
+  grid-column: 1;
+}
+
+#clip-main {
+  grid-column: 2;
+}
+
+#clip-delete {
+  grid-column: 3;
+}
+
+.play-button {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.play-button .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.clip-note {
+  margin-top: auto;
+}
+
 .bottom-bar {
   display: flex;
   flex: none;
@@ -407,28 +928,54 @@ main {
   position: absolute;
   left: 50%;
   display: flex;
-  width: 200px;
-  height: 32px;
+  width: 216px;
+  height: 36px;
   padding: 2px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   transform: translateX(-50%);
 }
 
+/* Two options with one pill under them, which slides to the pressed one. */
 .segmented button {
+  position: relative;
+  z-index: 1;
   flex: 1;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
+  transition: color 150ms ease;
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--action-bg);
   color: var(--action-text);
+}
+
+:is(.segmented, .eq-views)::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 6px;
+  background: var(--action-bg);
+  transition: transform 200ms var(--ease-out);
+}
+
+:is(.segmented, .eq-views):has(> button:nth-child(2)[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+
+/* No pill until one option is pressed (the Voice view sets it after it draws). */
+:is(.segmented, .eq-views):not(:has(> button[aria-pressed="true"]))::before {
+  opacity: 0;
 }
 
 .fader-track {
   position: absolute;
+  /* Above the 0 dB line, which runs behind the thumb. */
+  z-index: 1;
   top: 24px;
   left: 30px;
   width: 4px;
@@ -475,9 +1022,16 @@ main {
   background: var(--action-text);
 }
 
+/* While the pointer is using it, the track shows no focus ring; the keyboard still gets one. */
+.fader-track.pointing:focus-visible {
+  outline: none;
+}
+
 .fader-tick {
   position: absolute;
-  top: calc(24px + (1 - var(--at)) * var(--track));
+  z-index: 0;
+  /* The 1 px line is centered on the thumb's center (the thumb is 14 px, so 7 from each edge). */
+  top: calc(24px + (1 - var(--at)) * var(--track) - 0.5px);
   left: 20px;
   width: 24px;
   height: 1px;
@@ -518,17 +1072,27 @@ main {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+/* Three selectors share 480 px: output is the one with the longest names. */
+.top-bar .dropdown {
+  width: 150px;
+}
+
+.top-bar #output {
+  width: 180px;
 }
 
 .top-bar #noise-button {
-  gap: 10px;
+  gap: var(--space-2);
   width: 160px;
   margin-left: auto;
   padding: 0;
 }
 
 .top-bar .switches {
+  gap: var(--space-3);
   margin-left: 0;
 }
 
@@ -536,18 +1100,26 @@ main {
   top: calc(100% + var(--space-1));
   bottom: auto;
   z-index: 1;
+  transform-origin: top left;
+}
+
+/* Opens downward, so it grows down from its button. */
+@starting-style {
+  .top-bar .menu {
+    transform: translateY(-4px) scale(0.97);
+  }
 }
 
 .eq-area {
   position: relative;
   flex: 1;
-  margin-top: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 /* This view has no headline; what needs attention is said over the graph. */
 #notice {
   position: absolute;
-  top: 44px;
+  top: 52px;
   left: 50%;
   max-width: 880px;
   padding: var(--space-1) var(--space-3);
@@ -567,7 +1139,7 @@ main {
   position: relative;
   isolation: isolate;
   width: 928px;
-  height: 216px;
+  height: 224px;
   margin: 0 auto;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
@@ -578,17 +1150,26 @@ main {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4) 0;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 .eq-hint,
 .eq-band {
   color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* The pad and the graph sit 8 px lower than the panel's own pixels, under the
+   taller header. Their children are placed in this box. */
+.eq .pad,
+.eq .eq-fine {
+  position: absolute;
+  inset: var(--space-2) 0 0;
 }
 
 .eq-hint {
-  margin-left: var(--space-3);
+  margin-left: 0;
 }
 
 /* Pad or Fine tune, and what belongs to only one of them. */
@@ -602,8 +1183,9 @@ main {
 }
 
 .eq-views {
+  position: relative;
   display: flex;
-  height: 28px;
+  height: 32px;
   margin-left: var(--space-3);
   padding: 2px;
   border-radius: var(--radius-md);
@@ -611,14 +1193,16 @@ main {
 }
 
 .eq-views button {
+  position: relative;
+  z-index: 1;
   width: 82px;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
+  transition: color 150ms ease;
 }
 
 .eq-views button[aria-pressed="true"] {
-  background: var(--action-bg);
   color: var(--action-text);
 }
 
@@ -628,15 +1212,15 @@ main {
 
 .eq-kinds {
   display: flex;
-  height: 28px;
-  margin-right: var(--space-2);
+  height: 32px;
+  margin-right: 0;
   padding: 2px;
   border-radius: var(--radius-md);
   background: var(--bg-canvas);
 }
 
 .eq-kinds button {
-  width: 78px;
+  padding: 0 10px;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
@@ -707,6 +1291,14 @@ main {
   inset: -7px;
   border: var(--border-thin) solid var(--text-primary);
   border-radius: var(--radius-full);
+}
+
+.eq-point {
+  transition: transform 160ms var(--ease-out);
+}
+
+.eq-point:active {
+  transform: scale(1.12);
 }
 
 .eq-point:focus-visible {
@@ -795,12 +1387,19 @@ main {
 
 .pad-thumb {
   position: absolute;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
-  border-radius: var(--radius-sm);
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: var(--radius-full);
   background: var(--action-bg);
   cursor: grab;
+  transition: transform 160ms var(--ease-out);
+}
+
+/* Held, it lifts a little; it settles back when let go. */
+.pad-thumb.dragging {
+  cursor: grabbing;
+  transform: scale(1.15);
 }
 
 .pad-said {
@@ -858,13 +1457,13 @@ main {
 }
 
 .pad .pad-compare {
-  top: 164px;
+  top: 172px;
   left: 704px;
   width: 128px;
 }
 
 .pad .pad-reset {
-  top: 164px;
+  top: 172px;
   left: 840px;
   width: 72px;
 }
@@ -880,17 +1479,18 @@ main {
 
 .strips {
   display: flex;
-  justify-content: center;
-  gap: var(--space-2);
+  flex: none;
+  gap: var(--space-3);
 }
 
 .strip {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 3px;
-  width: 148px;
-  height: 292px;
-  padding: var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
+  height: 320px;
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
@@ -900,7 +1500,11 @@ main {
   align-items: center;
   justify-content: space-between;
   height: 24px;
-  margin: var(--space-1) var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.strip > * {
+  flex: none;
 }
 
 .strip-columns {
@@ -910,8 +1514,16 @@ main {
 
 .strip .meter,
 .strip .fader {
-  --track: 132px;
-  width: 66px;
+  --track: 120px;
+  width: 60px;
+}
+
+.strip .fader-track {
+  left: 28px;
+}
+
+.strip .meter-track {
+  left: 26px;
 }
 
 /* Only the output's level is also given as a number. */
@@ -928,34 +1540,43 @@ main {
 }
 
 /* Three columns: the compressor's threshold, ratio and reduction. */
-.strip-columns.narrow > .meter,
 .strip-columns.narrow > .fader {
+  width: 38px;
+}
+
+.strip-columns.narrow > .meter {
   width: 44px;
 }
 
-.narrow .fader-track {
-  left: 20px;
+.strip .narrow .fader-track {
+  left: 17px;
 }
 
-.narrow .meter-track {
+.strip .narrow .meter-track {
   left: 18px;
 }
 
 /* Names wider than the column stay centered over it. */
 .narrow .fader-name,
 .narrow .meter-name {
-  margin: 0 -8px;
+  margin: 0 -4px;
   white-space: nowrap;
 }
 
 .field {
   display: flex;
   justify-content: space-between;
-  height: 20px;
+  height: 24px;
   align-items: center;
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
+}
+
+/* The first value field sits on the strip's bottom edge, however tall the rest. */
+.strip .strip-columns + .field,
+.strip .strip-columns + label.field {
+  margin-top: auto;
 }
 
 .field span:first-child {
@@ -975,50 +1596,16 @@ main {
   user-select: text;
 }
 
-#send-to .dropdown {
-  width: 100%;
-}
-
-/* One line, the size of the fields above it. */
-#send-to .dropdown-button {
-  height: 22px;
-  padding: 0 var(--space-2);
-  border: var(--border-thin) solid var(--border-strong);
-  border-radius: var(--radius-sm);
-}
-
-#send-to .dropdown-button::before {
-  content: "Send to";
-  font-family: var(--font-family-sans);
-  color: var(--text-secondary);
-  font-size: var(--font-size-caption);
-}
-
-#send-to .dropdown-text {
-  text-align: right;
-}
-
-#send-to .dropdown-text .type-caption {
-  display: none;
-}
-
-#send-to .dropdown-text .type-label {
-  font-size: var(--font-size-caption);
-}
-
-#send-to .menu {
-  right: 0;
-  left: auto;
-}
-
 .toggle {
   position: relative;
   width: 36px;
   height: 20px;
   border-radius: var(--radius-full);
   background: var(--bg-raised);
+  transition: background-color 150ms ease;
 }
 
+/* The thumb slides across, and while pressed stretches toward where it will go. */
 .toggle::after {
   content: "";
   position: absolute;
@@ -1028,6 +1615,14 @@ main {
   height: 14px;
   border-radius: var(--radius-full);
   background: var(--text-secondary);
+  transform-origin: left center;
+  transition:
+    transform 200ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.toggle:active::after {
+  transform: scaleX(1.2);
 }
 
 .toggle[aria-checked="true"] {
@@ -1035,8 +1630,13 @@ main {
 }
 
 .toggle[aria-checked="true"]::after {
-  left: 19px;
   background: var(--action-text);
+  transform: translateX(16px);
+  transform-origin: right center;
+}
+
+.toggle[aria-checked="true"]:active::after {
+  transform: translateX(16px) scaleX(1.2);
 }
 
 .switches {
@@ -1047,7 +1647,7 @@ main {
 
 /* Fixed, so that the longer label moves nothing. */
 .switch {
-  gap: 10px;
+  gap: var(--space-2);
   width: 112px;
   padding: 0;
 }
@@ -1100,29 +1700,81 @@ main {
   position: absolute;
   bottom: calc(100% + var(--space-1));
   left: 0;
+  z-index: 2; /* over the mute slash, which sits over the mesh */
   width: 240px;
   padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--bg-raised);
 }
 
+/* Grows from its button: the bottom bar's menus from the bottom left. Closing
+   stays instant. */
+.menu {
+  transform-origin: bottom left;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+@starting-style {
+  .menu {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
 .menu-heading {
+  display: flex;
+  justify-content: space-between;
   padding: var(--space-1) var(--space-2);
+  color: var(--text-secondary);
+}
+
+/* A note under the rows, as on the output menu. */
+.menu-footer {
+  padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--text-secondary);
 }
 
 .menu ul {
   max-height: 408px; /* twelve rows */
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none; /* .menu-scrollbar draws it */
   list-style: none;
   outline: none;
+}
+
+/* A thumb over the rows' right padding, only when the rows overflow. */
+.menu-scrollbar {
+  position: absolute;
+  right: 2px;
+  width: 4px;
+}
+
+.menu-scrollbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px; /* a wider area to grab */
+}
+
+.menu-thumb {
+  width: 4px;
+  border-radius: var(--radius-full);
+  background: var(--text-disabled);
+  transition: background-color 150ms var(--ease-out);
+}
+
+.menu-scrollbar:hover .menu-thumb,
+.menu-scrollbar.dragging .menu-thumb {
+  background: var(--text-secondary);
 }
 
 .menu li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 232px;
+  width: 100%;
   height: 34px;
   padding: 0 var(--space-2);
   border-radius: 6px;
@@ -1145,4 +1797,785 @@ main {
 .menu ul:focus-visible li.active {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+/* Settings: two pages, switched in the title bar. General has Hotkeys and
+   General on the left, Presets on the right. */
+.settings {
+  align-items: stretch;
+  /* As in settings.png and settings-appearance.png: headings 28 under the
+     title bar, panels 11 under their headings. */
+  padding-top: 28px;
+}
+
+.settings-page {
+  display: flex;
+  flex: 1;
+  gap: var(--space-6);
+  min-height: 0;
+}
+
+.settings-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
+.panel {
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+/* Hotkeys over General in the left column. */
+.settings-column:has(> .settings-section) {
+  gap: var(--space-6);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.hotkeys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+#hotkey-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.keycap {
+  width: 156px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.keycap.recording {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.hotkeys .warning {
+  color: var(--text-primary);
+}
+
+/* General: start with the computer. */
+.general {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.settings-hint {
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.presets {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+#preset-rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.preset-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.preset-row[aria-current="true"] {
+  border-color: var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.preset-use {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  height: 100%;
+}
+
+.in-use {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.preset-name {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  outline-offset: 0;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.preset-row[aria-current="true"] .preset-name {
+  background: var(--bg-surface);
+}
+
+.text-action {
+  flex: none;
+  padding: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.text-action:hover {
+  color: var(--text-primary);
+}
+
+.small-button {
+  flex: none;
+  width: 56px;
+  height: 28px;
+  margin-left: var(--space-2);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  text-align: center;
+}
+
+.preset-row[aria-current="true"] .small-button {
+  background: var(--bg-surface);
+}
+
+/* The last preset stays: its Delete reads as unavailable, and says why on
+   hover. It loses its fill too, so this does not show by color alone. */
+.small-button:disabled,
+.preset-row[aria-current="true"] .small-button:disabled {
+  background: none;
+  color: var(--text-disabled);
+}
+
+.preset-buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.preset-buttons .button {
+  width: 100px;
+  padding: 0;
+}
+
+.preset-buttons .button.primary {
+  width: 124px;
+}
+
+.settings-note {
+  margin-top: 5px;
+  color: var(--text-secondary);
+}
+
+.settings-note.warning {
+  color: var(--text-primary);
+}
+
+.settings .dropdown .menu {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+  z-index: 1;
+}
+
+.settings .dropdown .menu {
+  transform-origin: top left;
+}
+
+@starting-style {
+  .settings .dropdown .menu {
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Asks before something that cannot be undone. */
+.dialog {
+  width: 360px;
+  margin: auto;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.dialog::backdrop {
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  opacity: 0.7;
+}
+
+/* Fades in from 96%, centred, and leaves faster than it came. */
+.dialog {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+
+.dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: 200ms;
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 150ms var(--ease-out),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 0.7;
+  transition-duration: 200ms;
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.dialog p {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.dialog-buttons .button {
+  width: 96px;
+  padding: 0;
+}
+
+.dialog-buttons .button:not(.primary) {
+  background: var(--bg-surface);
+}
+
+/* Settings, Appearance (settings-appearance.png): Theme and Accessibility over
+   Keyboard, in two equal columns. */
+.settings-page.appearance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+.appearance .settings-section {
+  height: 100%;
+}
+
+.appearance .panel {
+  margin: 0;
+  padding: 20px;
+  list-style: none;
+}
+
+.appearance .panel:is(.theme-panel, .accessibility) {
+  flex: 1;
+}
+
+.theme-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+/* A selectable tile: raised; chosen, outlined with a check mark. */
+.theme-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  height: 136px;
+  padding-top: 12px;
+  border: var(--border-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.theme-tile[aria-checked="true"] {
+  border-color: var(--border-strong);
+}
+
+.theme-tile:not([aria-checked="true"]) .theme-check {
+  display: none;
+}
+
+/* Each drawing shows its own theme, so it takes the raw steps of that theme. */
+.theme-preview {
+  display: block;
+  width: 96px;
+  height: 72px;
+}
+
+.pv-dark-bg {
+  fill: var(--color-black);
+}
+
+.pv-dark-block {
+  fill: var(--color-gray-800);
+}
+
+.pv-dark-pill,
+.pv-light-bg {
+  fill: var(--color-white);
+}
+
+.pv-light-block {
+  fill: var(--color-gray-200);
+}
+
+.pv-light-pill {
+  fill: var(--color-black);
+}
+
+.pv-frame {
+  fill: none;
+  stroke: var(--color-gray-500);
+}
+
+.appearance .theme-panel {
+  padding-bottom: 17px;
+}
+
+.theme-panel .settings-hint {
+  margin: 20px 0 0;
+}
+
+.accessibility {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.access-option .settings-hint {
+  margin: 7px 0 0;
+}
+
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appearance .keyboard {
+  padding: 14px 20px 18px;
+}
+
+.keyboard dd {
+  display: grid;
+  place-items: center;
+  width: 152px;
+}
+
+/* Press feedback: controls answer a press as the mesh does (97%, 120-160 ms).
+   The large rows and tiles move less, so they read as pressed, not shrunk. */
+:is(
+    .button,
+    .small-button,
+    .dropdown-button,
+    .icon-button,
+    .theme-tile,
+    .mic-row,
+    .keycap,
+    .play-button,
+    .noise-card,
+    .popup-preset,
+    .popup-footer button,
+    .field,
+    .pad-field,
+    .preset-row,
+    .eq-kinds button
+  ) {
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+
+:is(.button, .small-button, .dropdown-button, .icon-button, .keycap, .play-button, .popup-footer button):active:not(
+    :disabled
+  ) {
+  transform: scale(0.97);
+}
+
+:is(.theme-tile, .mic-row, .noise-card, .popup-preset):active {
+  transform: scale(0.98);
+}
+
+/* Hover and press: a control's own fill moves toward its own text color, so one
+   rule serves raised, surface, inverted and see-through controls in both themes.
+   Hover fades in; a press shows at once. A fill that means "selected" or "on"
+   keeps its meaning, since only its lightness moves. Fields answer hover only: a
+   click in one types. Disabled controls do not answer. */
+@media (hover: hover) {
+  :is(
+      .button:not(.primary),
+      .dropdown-button,
+      .keycap:not(.recording),
+      .theme-tile,
+      .mic-row[aria-checked="true"],
+      .noise-card:not(.on),
+      .popup-preset[aria-current="true"],
+      .preset-row[aria-current="true"],
+      .small-button,
+      .field,
+      .pad-field,
+      .toggle:not([aria-checked="true"])
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-hover));
+  }
+
+  :is(
+      .mic-row:not([aria-checked="true"]),
+      .dialog-buttons .button:not(.primary),
+      .preset-row[aria-current="true"] .small-button
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-hover));
+  }
+
+  :is(.button.primary, .play-button, .noise-card.on, .toggle[aria-checked="true"]):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-hover));
+  }
+
+  :is(
+      .icon-button,
+      .preset-row:not([aria-current="true"]),
+      .popup-preset:not([aria-current="true"]),
+      .popup-footer button,
+      .eq-kinds button:not([aria-pressed="true"])
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, transparent, var(--text-primary) var(--state-hover));
+  }
+
+  :is(.popup-footer button:hover, .eq-kinds button:hover, .text-action:hover) {
+    color: var(--text-primary);
+  }
+
+  :is(.segmented, .eq-views) button:not([aria-pressed="true"]):hover {
+    color: var(--text-primary);
+  }
+}
+
+:is(
+    .button:not(.primary),
+    .dropdown-button,
+    .keycap:not(.recording),
+    .theme-tile,
+    .mic-row[aria-checked="true"],
+    .noise-card:not(.on),
+    .small-button,
+    .toggle:not([aria-checked="true"])
+  ):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(
+    .mic-row:not([aria-checked="true"]),
+    .dialog-buttons .button:not(.primary),
+    .preset-row[aria-current="true"] .small-button
+  ):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(.button.primary, .play-button, .noise-card.on, .toggle[aria-checked="true"]):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(.icon-button, .popup-preset:not([aria-current="true"]), .popup-footer button, .eq-kinds button:not([aria-pressed="true"])):active:not(
+    :disabled
+  ) {
+  background-color: color-mix(in srgb, transparent, var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+/* Switchers: the option under a press dims and sinks, ahead of the pill. */
+:is(.segmented, .eq-views) button:active {
+  color: var(--text-secondary);
+  transform: scale(0.97);
+}
+
+:is(.segmented, .eq-views) button {
+  transition:
+    color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.menu li:active {
+  background: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-hover));
+}
+
+/* Things that are dragged grow under the pointer, and a little more when held. */
+.fader-thumb {
+  transition: transform 160ms var(--ease-out);
+}
+
+.fader-track {
+  cursor: grab;
+}
+
+.fader-track:active {
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .fader-track:hover .fader-thumb,
+  .fader-track:focus-visible .fader-thumb {
+    transform: scale(1.08);
+  }
+
+  .eq-point:hover {
+    transform: scale(1.06);
+  }
+
+  .pad-thumb:not(.dragging):hover {
+    transform: scale(1.08);
+  }
+
+  .fader-value:hover {
+    color: var(--text-primary);
+    cursor: text;
+  }
+}
+
+.fader-track:active .fader-thumb {
+  transform: scale(1.15);
+}
+
+.eq-point {
+  cursor: grab;
+}
+
+.eq-point:active {
+  cursor: grabbing;
+}
+
+/* High contrast: brighter secondary text (tokens.css), and an outline on every
+   control whose fill alone tells it from what is around it. The outline is
+   the one border that does not mean selected. It is drawn inside the control,
+   so nothing moves, and never replaces the focus ring. Selectable tiles and
+   rows get none: there, an outline means selected. */
+:root[data-contrast="more"]
+  :is(
+    .button:not(.primary),
+    .dropdown-button,
+    .toggle,
+    .keycap:not(.recording, dd),
+    .field,
+    .pad-field,
+    .fader-input,
+    .preset-name,
+    .small-button:enabled,
+    .segmented,
+    .eq-views,
+    .eq-kinds,
+    .menu,
+    .dialog,
+    .mesh,
+    .noise-card:not(.on)
+  ) {
+  box-shadow: inset 0 0 0 var(--border-thin) var(--border-strong);
+}
+
+/* Reduce motion: the mesh stays still and at full brightness rather than
+   following the voice (ui/mesh.ts); the meters still show the level. States
+   change by fading alone. */
+:root[data-motion="reduce"] :is(.mesh, .mesh .dots) {
+  transform: none;
+  transition: none;
+}
+
+:root[data-motion="reduce"] .mesh .slash {
+  transition: opacity 150ms ease;
+}
+
+:root[data-motion="reduce"] .mesh .slash path {
+  stroke-dashoffset: 0;
+  transition: none;
+}
+
+:root[data-motion="reduce"]
+  :is(
+    .button,
+    .small-button,
+    .dropdown-button,
+    .icon-button,
+    .theme-tile,
+    .mic-row,
+    .keycap,
+    .play-button,
+    .noise-card,
+    .popup-preset,
+    .popup-footer button,
+    .field,
+    .pad-field,
+    .preset-row,
+    .eq-kinds button
+  ),
+:root[data-motion="reduce"] :is(.segmented, .eq-views) button {
+  transform: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+:root[data-motion="reduce"] :is(.fader-thumb, .fader-track:hover .fader-thumb, .fader-track:active .fader-thumb),
+:root[data-motion="reduce"] :is(.eq-point:hover, .eq-point:hover:active, .pad-thumb:not(.dragging):hover) {
+  transform: none;
+}
+
+:root[data-motion="reduce"] :is(.pad-thumb, .eq-point) {
+  transition: none;
+}
+
+:root[data-motion="reduce"] .pad-thumb.dragging,
+:root[data-motion="reduce"] .eq-point:active {
+  transform: none;
+}
+
+:root[data-motion="reduce"] .toggle::after {
+  transition: background-color 150ms ease;
+}
+
+:root[data-motion="reduce"] .toggle:active::after {
+  transform: none;
+}
+
+:root[data-motion="reduce"] .toggle[aria-checked="true"]:active::after {
+  transform: translateX(16px);
+}
+
+:root[data-motion="reduce"] :is(.segmented, .eq-views)::before {
+  transition: none;
+}
+
+:root[data-motion="reduce"] .menu {
+  transition: opacity 150ms ease;
+}
+
+/* A theme change is one view transition: ui/appearance.ts grows the new theme
+   in a circle from the chosen tile, so the default crossfade is switched off.
+   Reduce motion crossfades instead. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-motion="reduce"]::view-transition-old(root),
+:root[data-motion="reduce"]::view-transition-new(root) {
+  animation: 150ms ease both;
+}
+
+:root[data-motion="reduce"]::view-transition-old(root) {
+  animation-name: theme-fade-out;
+}
+
+:root[data-motion="reduce"]::view-transition-new(root) {
+  animation-name: theme-fade-in;
+}
+
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@starting-style {
+  :root[data-motion="reduce"] .menu {
+    transform: none;
+  }
+}
+
+:root[data-motion="reduce"] .dialog,
+:root[data-motion="reduce"] .dialog[open] {
+  transform: none;
+}
+
+@starting-style {
+  :root[data-motion="reduce"] .dialog[open] {
+    transform: none;
+  }
+}
+
+:root[data-motion="reduce"] .ready-mesh .ring {
+  animation: ready-fade 200ms ease both;
+}
+
+:root[data-motion="reduce"] .marks span.arrived {
+  animation: none;
+}
+
+@keyframes ready-fade {
+  from {
+    opacity: 0;
+  }
 }

@@ -44,7 +44,7 @@ fn delay(said: &[f32], heard: &[f32]) -> usize {
 }
 
 fn engine(fake: &FakeDevices) -> (Engine, tempfile::TempDir) {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "cable");
     (engine, settings)
@@ -52,7 +52,7 @@ fn engine(fake: &FakeDevices) -> (Engine, tempfile::TempDir) {
 
 #[test]
 fn noise_cancellation_is_on_from_the_first_start() {
-    let settings = tempfile::tempdir().unwrap();
+    let settings = flat_settings();
 
     let engine = Engine::new(FakeDevices::standard(), settings.path());
 

@@ -1,3 +1,6 @@
+import { duration, glider } from "./glide";
+import { play, scrubber } from "./sound";
+
 export interface FaderOptions {
   name: string;
   /** Read out in place of `name`, where that alone says too little. */
@@ -41,26 +44,50 @@ export function fader(root: HTMLElement, options: FaderOptions) {
   root.querySelector<HTMLElement>(".fader-tick")?.style.setProperty("--at", String(share(initial)));
 
   let value = initial;
+  /** What is drawn: the same, except while a reset glides to the default. */
+  let shown = initial;
+  const glide = glider();
   let off = false;
   /** Where a drag last was, while one is going on. */
   let drag: number | null = null;
 
   function draw() {
-    const at = share(value);
+    const at = share(shown);
     fill.style.height = `${at * 100}%`;
     thumb.style.setProperty("--at", String(at));
-    text.textContent = off ? "Off" : format(value);
+    text.textContent = off ? "Off" : format(Math.round(shown * 10) / 10);
     text.setAttribute("aria-label", `${label}: ${text.textContent}. Type a value`);
     track.setAttribute("aria-valuenow", String(value));
     track.setAttribute("aria-valuetext", text.textContent!);
     root.classList.toggle("off", off);
   }
 
-  function set(next: number) {
+  const scrub = scrubber();
+  /** What a change sounds like: a soft scratch along the range, a tick through the default, a knock at an end. */
+  function cue(before: number, now: number, travel: boolean) {
+    if (travel) return play("reset");
+    if ((before < initial && now >= initial) || (before > initial && now <= initial)) return play("detent");
+    if ((now === min || now === max) && before !== now) return play("edge");
+    scrub((now - min) / (max - min));
+  }
+
+  function set(next: number, travel = false) {
     const clamped = Math.round(Math.min(max, Math.max(min, next)) * 10) / 10;
     if (clamped === value) return;
+    const from = shown;
+    cue(value, clamped, travel);
     value = clamped;
-    draw();
+    if (travel) {
+      // The engine has the value now; the thumb and the number follow.
+      glide.run(duration((value - from) / (max - min)), (p) => {
+        shown = from + (value - from) * p;
+        draw();
+      });
+    } else {
+      glide.cancel();
+      shown = value;
+      draw();
+    }
     change(value);
   }
 
@@ -72,8 +99,13 @@ export function fader(root: HTMLElement, options: FaderOptions) {
 
   track.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
+    // A press takes over from a reset still on its way.
+    glide.cancel();
+    shown = value;
     track.setPointerCapture(event.pointerId);
+    track.classList.add("pointing");
     track.focus();
+    play("grab");
     drag = event.clientY;
     if (!event.shiftKey && event.target !== thumb) set(snap(at(event.clientY), step));
   });
@@ -85,12 +117,13 @@ export function fader(root: HTMLElement, options: FaderOptions) {
     drag = event.clientY;
   });
   track.addEventListener("lostpointercapture", () => (drag = null));
-  track.addEventListener("dblclick", () => set(initial));
+  track.addEventListener("dblclick", () => set(initial, true));
   root.addEventListener("wheel", (event) => {
     event.preventDefault();
     set(value - Math.sign(event.deltaY || event.deltaX) * (event.shiftKey ? fine : step));
   });
   track.addEventListener("keydown", (event) => {
+    track.classList.remove("pointing");
     const by = event.shiftKey ? fine : step;
     const moves: Record<string, number> = {
       ArrowUp: value + by,
@@ -102,7 +135,7 @@ export function fader(root: HTMLElement, options: FaderOptions) {
       Home: min,
       End: max,
     };
-    if (event.key === "Delete") set(initial);
+    if (event.key === "Delete") set(initial, true);
     else if (event.key in moves) set(moves[event.key]);
     else return;
     event.preventDefault();
@@ -138,7 +171,10 @@ export function fader(root: HTMLElement, options: FaderOptions) {
   return (next: number, disabled = false) => {
     off = disabled;
     // Not while it is being dragged: the engine's answer trails the pointer.
-    if (drag === null) value = next;
+    if (drag === null && !glide.active) {
+      value = next;
+      shown = next;
+    }
     draw();
   };
 }

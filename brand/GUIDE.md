@@ -4,13 +4,7 @@ The mark is a **mic mesh**: a hexagonal grille whose dots shrink from the centre
 
 ## Which drawing to use
 
-| Display size of the mark | Drawing | Dots |
-| --- | --- | --- |
-| 64 px and up | `full` | 37 |
-| 32 to 63 px | `medium` | 19 |
-| Under 32 px | `small` | 7 |
-
-Never scale the `full` drawing below 64 px. The dots merge.
+Always the `full` drawing (37 dots), at every size and in every place: app icon, tray, favicon, title bar, popup. The mark never changes shape. At 16 to 24 px (the tray) the dots blur into a textured disc; that is accepted so the logo stays the same everywhere. `symbol-medium-*` and `symbol-small-*` (19 and 7 dots) stay in `kit/svg` for reference only. Nothing uses them.
 
 ## Files
 

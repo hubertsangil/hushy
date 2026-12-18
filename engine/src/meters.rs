@@ -45,10 +45,12 @@ pub struct Meters {
 pub(crate) struct Peak(AtomicU32);
 
 impl Peak {
+    /// Returns the peak of `samples`.
     // Non-negative floats sort the same way as their bits.
-    pub fn add(&self, samples: &[f32]) {
+    pub fn add(&self, samples: &[f32]) -> f32 {
         let peak = samples.iter().fold(0.0, |peak: f32, s| peak.max(s.abs()));
         self.raise(peak);
+        peak
     }
 
     /// Keeps `value` if it is the highest so far. It must not be negative.
@@ -69,9 +71,22 @@ impl Peak {
     }
 }
 
+/// The level of one microphone, while the engine listens to them all.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct InputLevel {
+    /// The microphone's device id.
+    pub id: String,
+    /// Its sample rate, if it could be read.
+    pub rate: Option<u32>,
+    pub meter: Meter,
+}
+
 #[derive(Default)]
 pub(crate) struct Levels {
     pub input: Peak,
+    /// The same as `input`, for [`crate::Engine::input_levels`], which reads it
+    /// apart from the meters.
+    pub listened: Peak,
     pub output: Peak,
     pub gained: Peak,
     pub gate: Peak,

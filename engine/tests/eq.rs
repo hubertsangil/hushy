@@ -13,7 +13,7 @@ fn setup() -> (FakeDevices, tempfile::TempDir, Engine) {
 
 /// An engine passing `usb`, at `rate`, to `speakers`, without noise cancellation.
 fn setup_at(rate: u32) -> (FakeDevices, tempfile::TempDir, Engine) {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     fake.set_rate("usb", rate);
     let mut engine = Engine::new(fake.clone(), settings.path());
     select(&mut engine, "usb", "speakers");

@@ -3,3 +3,5 @@
 /dist
 /src-tauri/gen
 /src-tauri/vbcable
+/inspo/sounds
+.env

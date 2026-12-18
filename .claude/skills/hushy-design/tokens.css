@@ -79,6 +79,20 @@
   --focus-ring: var(--color-black);
 }
 
+/* High contrast, over either theme: brighter secondary text, and a stronger
+   line for selection and for the outlines it adds to controls (app.css).
+   Not in the Penpot file yet. */
+:root[data-contrast="more"],
+:root[data-theme="dark"][data-contrast="more"] {
+  --text-secondary: var(--color-gray-300);
+  --border-strong: var(--color-gray-400);
+}
+
+:root[data-theme="light"][data-contrast="more"] {
+  --text-secondary: var(--color-gray-700);
+  --border-strong: var(--color-gray-600);
+}
+
 .type-caption {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-caption);

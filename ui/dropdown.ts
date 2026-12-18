@@ -1,3 +1,5 @@
+import { play } from "./sound";
+
 export interface Option {
   id: string;
   name: string;
@@ -6,22 +8,30 @@ export interface Option {
 export interface View {
   options: Option[];
   selected: Option | null;
+  /** A key shown on the menu's heading row, such as the one for the next preset. */
+  hint?: string | null;
 }
 
 const chevron = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
 const check = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.5 3.5L13 5"/></svg>`;
 
-/** A labelled dropdown that follows the listbox keyboard pattern. */
+/**
+ * A labelled dropdown that follows the listbox keyboard pattern. `footer` is a
+ * note under the rows.
+ */
 export function dropdown(
   host: HTMLElement,
   label: string,
   refresh: () => Promise<void>,
   choose: (id: string) => void,
+  footer?: string,
 ) {
   let view: View = { options: [], selected: null };
   let active = 0;
 
   host.className = "dropdown";
+  // The menu plays its own sounds: open, step, select, close.
+  host.dataset.sound = "off";
   host.innerHTML = `
     <button type="button" class="dropdown-button" aria-haspopup="listbox" aria-expanded="false">
       <span class="dropdown-text">
@@ -31,14 +41,60 @@ export function dropdown(
       ${chevron}
     </button>
     <div class="menu" hidden>
-      <div class="menu-heading type-caption">${label}</div>
+      <div class="menu-heading type-caption"><span>${label}</span><span class="menu-hint"></span></div>
       <ul role="listbox" tabindex="-1" aria-label="${label}"></ul>
+      <div class="menu-scrollbar" aria-hidden="true" hidden><div class="menu-thumb"></div></div>
+      ${footer ? `<p class="menu-footer type-caption">${footer}</p>` : ""}
     </div>`;
 
   const button = host.querySelector("button")!;
   const value = host.querySelector<HTMLElement>(".dropdown-text .type-label")!;
   const menu = host.querySelector<HTMLElement>(".menu")!;
   const list = host.querySelector("ul")!;
+  const hint = host.querySelector<HTMLElement>(".menu-hint")!;
+  const bar = host.querySelector<HTMLElement>(".menu-scrollbar")!;
+  const thumb = host.querySelector<HTMLElement>(".menu-thumb")!;
+
+  /** The scrollbar is drawn, not native: a thumb beside the rows, only when they overflow. */
+  function syncThumb() {
+    const { scrollHeight, clientHeight, scrollTop } = list;
+    bar.hidden = scrollHeight <= clientHeight;
+    if (bar.hidden) return;
+    bar.style.top = `${list.offsetTop}px`;
+    bar.style.height = `${clientHeight}px`;
+    const size = Math.max(24, (clientHeight * clientHeight) / scrollHeight);
+    thumb.style.height = `${size}px`;
+    thumb.style.transform = `translateY(${(scrollTop / (scrollHeight - clientHeight)) * (clientHeight - size)}px)`;
+  }
+
+  list.addEventListener("scroll", syncThumb, { passive: true });
+
+  // Grabbing the bar must not take focus from the list, which would close the menu.
+  bar.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    const { scrollHeight, clientHeight } = list;
+    const size = thumb.offsetHeight;
+    if (event.target === thumb) {
+      const startY = event.clientY;
+      const startTop = list.scrollTop;
+      const ratio = (scrollHeight - clientHeight) / (clientHeight - size);
+      thumb.setPointerCapture(event.pointerId);
+      bar.classList.add("dragging");
+      const move = (e: PointerEvent) => (list.scrollTop = startTop + (e.clientY - startY) * ratio);
+      const stop = () => {
+        bar.classList.remove("dragging");
+        thumb.removeEventListener("pointermove", move);
+        thumb.removeEventListener("pointerup", stop);
+        thumb.removeEventListener("pointercancel", stop);
+      };
+      thumb.addEventListener("pointermove", move);
+      thumb.addEventListener("pointerup", stop);
+      thumb.addEventListener("pointercancel", stop);
+    } else {
+      const above = event.clientY < thumb.getBoundingClientRect().top;
+      list.scrollBy({ top: above ? -clientHeight : clientHeight });
+    }
+  });
 
   function showValue() {
     const { selected, options } = view;
@@ -84,16 +140,20 @@ export function dropdown(
     button.setAttribute("aria-expanded", "true");
     list.focus();
     highlight(view.options.findIndex((o) => o.id === view.selected?.id));
+    syncThumb();
+    play("open");
   }
 
-  function close() {
+  function close(silent = false) {
+    if (!menu.hidden && !silent) play("close");
     menu.hidden = true;
     button.setAttribute("aria-expanded", "false");
   }
 
   function pick(index: number) {
     const option = view.options[index];
-    close();
+    close(true);
+    play("select");
     button.focus();
     if (option) choose(option.id);
   }
@@ -112,7 +172,11 @@ export function dropdown(
       Home: 0,
       End: view.options.length - 1,
     };
-    if (event.key in moves) highlight(moves[event.key]);
+    if (event.key in moves) {
+      const before = active;
+      highlight(moves[event.key]);
+      if (active !== before) play("step");
+    }
     else if (event.key === "Enter" || event.key === " ") pick(active);
     else if (event.key === "Escape") {
       close();
@@ -126,6 +190,7 @@ export function dropdown(
 
   return (next: View) => {
     view = next;
+    hint.textContent = next.hint ?? "";
     showValue();
   };
 }

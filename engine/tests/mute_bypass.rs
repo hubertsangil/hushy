@@ -24,7 +24,7 @@ fn is_raw(heard: &[f32], signal: &[f32]) -> bool {
 
 #[test]
 fn muting_sends_silence() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
     engine.send(Command::SetBypass(true));
     play(&fake, &ramp(BLOCK * 10));
@@ -39,7 +39,7 @@ fn muting_sends_silence() {
 
 #[test]
 fn muting_and_unmuting_fade_instead_of_clicking() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
     engine.send(Command::SetBypass(true));
     let steady = vec![0.5; BLOCK * 10];
@@ -61,7 +61,7 @@ fn muting_and_unmuting_fade_instead_of_clicking() {
 
 #[test]
 fn bypass_sends_the_raw_microphone_and_leaves_the_noise_switch_alone() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
 
     engine.send(Command::SetBypass(true));
@@ -75,7 +75,7 @@ fn bypass_sends_the_raw_microphone_and_leaves_the_noise_switch_alone() {
 
 #[test]
 fn turning_bypass_off_cancels_noise_again() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
     engine.send(Command::SetBypass(true));
     play(&fake, &ramp(BLOCK * 10));
@@ -89,7 +89,7 @@ fn turning_bypass_off_cancels_noise_again() {
 
 #[test]
 fn bypass_never_removes_mute() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
     engine.send(Command::SetMute(true));
 
@@ -104,7 +104,7 @@ fn bypass_never_removes_mute() {
 
 #[test]
 fn a_muted_microphone_stays_muted_after_a_restart() {
-    let (fake, settings) = (FakeDevices::standard(), tempfile::tempdir().unwrap());
+    let (fake, settings) = (FakeDevices::standard(), flat_settings());
     let mut engine = running(&fake, &settings);
     engine.send(Command::SetMute(true));
     engine.send(Command::SetBypass(true));

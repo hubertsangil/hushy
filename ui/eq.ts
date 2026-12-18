@@ -1,4 +1,6 @@
 import { total, type Filter } from "./curve";
+import { duration, glider } from "./glide";
+import { play, scrubber } from "./sound";
 import { voicePad, type PadCommand } from "./pad";
 
 /** Mirrors the engine's `Band`. */
@@ -130,6 +132,14 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
   let drag: { index: number; x: number; gain: number; fromX: number; fromY: number } | null = null;
   /** The value being typed. */
   let editing: Key | null = null;
+  /**
+   * A band reset on its way to the engine, with what it was. The engine knows
+   * the defaults, so the point glides once its answer arrives.
+   */
+  let pending: { index: number; from: Band; timer: number } | null = null;
+  const glide = glider();
+  /** The engine's bands, kept while a reset glides toward them. */
+  let latest: Band[] = [];
 
   const sum = () => total([...bands, ...tone], rate);
   /** A band's point: on the curve at its frequency, or at the edge the curve has left by. */
@@ -191,7 +201,15 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     draw();
   }
 
+  /** Ends a reset's glide where it is going, before anything else changes a band. */
+  function settle() {
+    if (!glide.active) return;
+    glide.cancel();
+    bands = latest.map((band) => ({ ...band }));
+  }
+
   function change(index: number, next: Partial<Band>) {
+    settle();
     const band = { ...bands[index], ...next };
     for (const { key } of FIELDS) band[key] = fit(key, band[key]);
     if (JSON.stringify(band) === JSON.stringify(bands[index])) return;
@@ -201,7 +219,9 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
   }
 
   /** Moves a band to a place across the graph, and to a gain. */
+  const scrub = scrubber();
   function move(index: number, x: number, gain: number) {
+    scrub((x - LEFT) / (RIGHT - LEFT), 0.7);
     change(index, { frequency: hzAt(x), ...(hasGain(bands[index]) ? { gain_db: gain } : {}) });
   }
 
@@ -213,18 +233,52 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
   }
 
   function reset(index: number) {
+    play("reset");
+    settle();
+    if (pending) clearTimeout(pending.timer);
+    // If the band is already at its default nothing arrives, so this lapses.
+    const timer = window.setTimeout(() => (pending = null), 500);
+    pending = { index, from: { ...bands[index] }, timer };
     send({ type: "reset_band", value: index });
+  }
+
+  /** Moves a band from where it was to where the engine put it, along the curve. */
+  function glideBand(index: number, from: Band, to: Band) {
+    const share = Math.max(
+      Math.abs(xAt(to.frequency) - xAt(from.frequency)) / (RIGHT - LEFT),
+      Math.abs(to.gain_db - from.gain_db) / (2 * MAX_DB),
+    );
+    glide.run(
+      duration(share),
+      (p) => {
+        bands[index] = {
+          kind: to.kind,
+          // Across the graph the frequency is a log scale, so it moves evenly.
+          frequency: from.frequency * (to.frequency / from.frequency) ** p,
+          gain_db: from.gain_db + (to.gain_db - from.gain_db) * p,
+          q: from.q + (to.q - from.q) * p,
+        };
+        draw();
+      },
+      () => {
+        bands = latest.map((band) => ({ ...band }));
+        draw();
+      },
+    );
   }
 
   function addPoint(index: number) {
     const point = document.createElement("button");
     point.type = "button";
     point.className = "eq-point type-caption";
+    point.dataset.sound = "off";
     point.textContent = String(index + 1);
     point.addEventListener("focus", () => select(index));
     point.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       point.setPointerCapture(event.pointerId);
+      play("grab");
+      settle();
       point.focus();
       select(index);
       const { frequency, gain_db } = bands[index];
@@ -247,6 +301,7 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     point.addEventListener("wheel", (event) => {
       event.preventDefault();
       select(index);
+      play("step");
       scaleQ(index, -Math.sign(event.deltaY || event.deltaX), event.shiftKey);
     });
     point.addEventListener("keydown", (event) => {
@@ -291,7 +346,12 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     let typed = parseFloat(input.value.replace(",", ".").replace("−", "-"));
     if (key === "frequency" && /k/i.test(input.value)) typed *= 1000;
     edit(null);
-    if (Number.isFinite(typed)) change(selected, { [key]: typed });
+    if (Number.isFinite(typed)) {
+      play("confirm");
+      change(selected, { [key]: typed });
+    } else {
+      play("deny");
+    }
   }
 
   for (const value of values) {
@@ -322,7 +382,7 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     }
     find(".eq-hint").textContent = fine
       ? "Scroll for Q. Double-click resets."
-      : "Drag the square: right is brighter, up adds room.";
+      : "Drag the circle: right is brighter, up adds room.";
     localStorage.setItem(VIEW, fine ? "fine" : "pad");
     if (fine && bands.length) draw();
   }
@@ -346,12 +406,30 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
       if (bands.length) draw();
       return;
     }
-    bands = state.eq.map((band) => ({
+    const incoming = state.eq.map((band) => ({
       kind: band.kind,
       frequency: fit("frequency", band.frequency),
       gain_db: fit("gain_db", band.gain_db),
       q: fit("q", band.q),
     }));
+    latest = incoming;
+    // A reset in the middle of its glide: the point keeps going.
+    if (glide.active) {
+      draw();
+      return;
+    }
+    const answered = pending && incoming[pending.index];
+    if (pending && answered && JSON.stringify(answered) !== JSON.stringify(pending.from)) {
+      const { index, from, timer } = pending;
+      clearTimeout(timer);
+      pending = null;
+      bands = incoming.map((band) => ({ ...band }));
+      bands[index] = { ...from };
+      while (points.children.length < bands.length) addPoint(points.children.length);
+      glideBand(index, from, incoming[index]);
+      return;
+    }
+    bands = incoming.map((band) => ({ ...band }));
     while (points.children.length < bands.length) addPoint(points.children.length);
     draw();
   };

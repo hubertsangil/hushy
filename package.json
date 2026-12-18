@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/contrast.mjs && tsc --noEmit && vite build",
+    "contrast": "node scripts/contrast.mjs --all",
+    "sounds": "node scripts/openverse.mjs",
     "tauri": "tauri"
   },
   "repository": {
@@ -18,6 +20,7 @@
   "private": true,
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@lucasmarkes/hairline": "^0.5.1",
     "@tauri-apps/api": "^2.13.0"
   },
   "devDependencies": {

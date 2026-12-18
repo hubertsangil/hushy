@@ -1,8 +1,11 @@
+import { duration, glider } from "./glide";
+import { play } from "./sound";
+
 export type PadCommand =
   | { type: "set_tone" | "set_room"; value: number }
   | { type: "set_compare"; value: boolean };
 
-/** The pad, in its own pixels, and where its square can go. */
+/** The pad, in its own pixels, and where its circle can go. */
 const WIDTH = 496;
 const HEIGHT = 160;
 const CENTER = 248;
@@ -22,6 +25,10 @@ const SPOTS = [
 ];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+/** The dots' grid, as drawn: 24 columns 20.17 apart from x 16, 7 rows 22 apart from y 14. */
+const dotColumn = (x: number) => clamp(Math.round((x - 16) / 20.17), 0, 23);
+const dotRow = (y: number) => clamp(Math.round((y - 14) / 22), 0, 6);
+const SPOT_SOUNDS = ["spot-natural", "spot-warm", "spot-clear", "spot-studio"];
 const xAt = (tone: number) => CENTER + (tone / 100) * REACH;
 const yAt = (room: number) => DRY - (room / 100) * (DRY - FULL);
 const showTone = (tone: number) =>
@@ -55,7 +62,7 @@ function dots() {
 }
 
 /**
- * The voice pad, built inside `root`: a square to drag (across for tone, up for
+ * The voice pad, built inside `root`: a circle to drag (across for tone, up for
  * room), its result in words and values, four spots, a preview of the tone curve,
  * and buttons to compare and reset. The returned function shows the engine's
  * state; `stale` while a change is still on its way to the engine.
@@ -63,7 +70,7 @@ function dots() {
 export function voicePad(root: HTMLElement, send: (command: PadCommand) => void) {
   const grid = dots();
   root.innerHTML = `
-    <div class="pad-area">
+    <div class="pad-area" data-sound="off">
       <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" aria-hidden="true">
         ${grid.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="1"/>`).join("")}
         <circle class="pad-neutral" cx="${CENTER}" cy="${DRY}" r="7"/>
@@ -85,12 +92,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
         )
         .join("")}
     </div>
-    <div class="pad-spots">
-      ${SPOTS.map((s) => `<button type="button" class="button type-caption">${s.name}</button>`).join("")}
+    <div class="pad-spots" data-sound="off">
+      ${SPOTS.map((s) => `<button type="button" class="button type-label">${s.name}</button>`).join("")}
     </div>
     <svg class="pad-curve" viewBox="0 0 ${CURVE_WIDTH} ${CURVE_HEIGHT}" width="${CURVE_WIDTH}" height="${CURVE_HEIGHT}" aria-hidden="true"><path/></svg>
-    <button type="button" class="button pad-compare type-caption" aria-pressed="false">Hold to compare</button>
-    <button type="button" class="button pad-reset type-caption">Reset</button>`;
+    <button type="button" class="button pad-compare type-label" aria-pressed="false" data-sound="off">Hold to compare</button>
+    <button type="button" class="button pad-reset type-label" data-sound="off">Reset</button>`;
   const find = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const area = find(".pad-area");
   const thumb = find<HTMLButtonElement>(".pad-thumb");
@@ -103,28 +110,53 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
 
   let tone = 0;
   let room = 0;
-  /** Where the square is being dragged to, and where the pointer last was. */
+  /** What is drawn: the same, except while a reset glides to it. */
+  let shownTone = 0;
+  let shownRoom = 0;
+  const glide = glider();
+  /** Where the circle is being dragged to, and where the pointer last was. */
   let drag: { x: number; y: number; fromX: number; fromY: number } | null = null;
   let comparing = false;
+  /** The dot the circle last passed over, and when it last sounded. */
+  let cell = -1;
+  let lastSound = 0;
+
+  /** The sounds of a drag: a dot passed, the Neutral line crossed, an edge reached. */
+  function cue(before: [number, number], after: [number, number]) {
+    const [[t0, r0], [t1, r1]] = [before, after];
+    const crossed = (a: number, b: number) => a !== b && ((a < 0 && b >= 0) || (a > 0 && b <= 0));
+    if (crossed(t0, t1) || (r0 > 0 && r1 === 0)) return play("detent");
+    const edge = (t1 === 100 && t0 !== 100) || (t1 === -100 && t0 !== -100) || (r1 === 100 && r0 !== 100);
+    if (edge) return play("edge");
+    const [x, y] = [xAt(t1), yAt(r1)];
+    const next = dotRow(y) * 24 + dotColumn(x);
+    const now = performance.now();
+    if (next === cell || now - lastSound < 18) return;
+    cell = next;
+    lastSound = now;
+    // Higher on the pad is a little louder: more room, more to hear.
+    play(`dot-${String(dotColumn(x)).padStart(2, "0")}`, 0.75 + 0.25 * (r1 / 100));
+  }
 
   function draw() {
-    const [x, y] = [xAt(tone), yAt(room)];
+    const [x, y] = [xAt(shownTone), yAt(shownRoom)];
     thumb.style.left = `${x}px`;
     thumb.style.top = `${y}px`;
     thumb.setAttribute(
       "aria-label",
       `Voice pad: tone ${showTone(tone)}, room ${room}%. Arrow keys move it, Delete resets`,
     );
-    // The mesh swells around the square.
+    // The mesh swells around the circle.
     for (const [i, circle] of circles.entries()) {
       const near = Math.max(0, 1 - Math.hypot(grid[i][0] - x, grid[i][1] - y) / 80);
       circle.setAttribute("r", (1 + near * 2.5).toFixed(2));
       circle.classList.toggle("near", near > 0.15);
     }
     // Not over what is being typed.
-    if (document.activeElement !== toneField) toneField.value = showTone(tone);
-    if (document.activeElement !== roomField) roomField.value = `${room}%`;
-    const sentence = describe(tone, room);
+    const [t, r] = [Math.round(shownTone), Math.round(shownRoom)];
+    if (document.activeElement !== toneField) toneField.value = showTone(t);
+    if (document.activeElement !== roomField) roomField.value = `${r}%`;
+    const sentence = describe(t, r);
     if (said.textContent !== sentence) said.textContent = sentence;
     for (const [i, spot] of spots.entries()) {
       const here = SPOTS[i].tone === tone && SPOTS[i].room === room;
@@ -133,16 +165,40 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     }
   }
 
-  function set(nextTone: number, nextRoom: number) {
+  /**
+   * Sends a new tone and room. The engine gets them at once; with `travel` (a
+   * reset, a spot) the circle glides there on a straight path, the mesh and the
+   * values following it. Anything else lands where the pointer or key put it.
+   */
+  function set(nextTone: number, nextRoom: number, travel = false) {
     const [t, r] = [Math.round(clamp(nextTone, -100, 100)), Math.round(clamp(nextRoom, 0, 100))];
     const [moved, spaced] = [t !== tone, r !== room];
     if (!moved && !spaced) return;
+    const [fromTone, fromRoom] = [shownTone, shownRoom];
+    const [wasTone, wasRoom] = [tone, room];
     tone = t;
     room = r;
-    draw();
+    if (travel) {
+      const reach = Math.max(Math.abs(t - fromTone) / 200, Math.abs(r - fromRoom) / 100);
+      glide.run(duration(reach), (p) => {
+        shownTone = fromTone + (t - fromTone) * p;
+        shownRoom = fromRoom + (r - fromRoom) * p;
+        draw();
+      });
+    } else {
+      glide.cancel();
+      [shownTone, shownRoom] = [t, r];
+      draw();
+    }
+    if (drag && !travel) cue([wasTone, wasRoom], [t, r]);
     if (moved) send({ type: "set_tone", value: t });
     if (spaced) send({ type: "set_room", value: r });
   }
+
+  const reset = () => {
+    if (tone !== 0 || room !== 0) play("reset");
+    set(0, 0, true);
+  };
 
   const moveTo = (x: number, y: number) =>
     set(((x - CENTER) / REACH) * 100, ((DRY - y) / (DRY - FULL)) * 100);
@@ -152,8 +208,15 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     event.preventDefault();
     area.setPointerCapture(event.pointerId);
     thumb.focus();
+    // A new press takes over from a reset still on its way.
+    if (glide.active) {
+      glide.cancel();
+      [shownTone, shownRoom] = [tone, room];
+      draw();
+    }
+    thumb.classList.add("dragging");
     const box = area.getBoundingClientRect();
-    // A press on the square holds it where it is; anywhere else, it comes there.
+    // A press on the circle holds it where it is; anywhere else, it comes there.
     const held = event.target === thumb;
     const x = held ? xAt(tone) : event.clientX - box.left;
     const y = held ? yAt(room) : event.clientY - box.top;
@@ -170,8 +233,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     drag.fromY = event.clientY;
     moveTo(drag.x, drag.y);
   });
-  area.addEventListener("lostpointercapture", () => (drag = null));
-  area.addEventListener("dblclick", () => set(0, 0));
+  const release = () => {
+    drag = null;
+    thumb.classList.remove("dragging");
+  };
+  for (const end of ["lostpointercapture", "pointerup", "pointercancel"]) area.addEventListener(end, release);
+  area.addEventListener("dblclick", reset);
   thumb.addEventListener("keydown", (event) => {
     const step = event.shiftKey ? 1 : 5;
     const keys: Record<string, () => void> = {
@@ -179,7 +246,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
       ArrowRight: () => set(tone + step, room),
       ArrowUp: () => set(tone, room + step),
       ArrowDown: () => set(tone, room - step),
-      Delete: () => set(0, 0),
+      // Larger steps: a quarter of the way across or up.
+      PageUp: () => set(tone, room + 25),
+      PageDown: () => set(tone, room - 25),
+      Home: () => set(tone - 50, room),
+      End: () => set(tone + 50, room),
+      Delete: reset,
     };
     if (!(event.key in keys)) return;
     keys[event.key]();
@@ -214,9 +286,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
   }
 
   for (const [i, spot] of spots.entries()) {
-    spot.addEventListener("click", () => set(SPOTS[i].tone, SPOTS[i].room));
+    spot.addEventListener("click", () => {
+      play(SPOT_SOUNDS[i]);
+      set(SPOTS[i].tone, SPOTS[i].room, true);
+    });
   }
-  find(".pad-reset").addEventListener("click", () => set(0, 0));
+  find(".pad-reset").addEventListener("click", reset);
 
   function hold(on: boolean) {
     if (on === comparing) return;
@@ -224,6 +299,7 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     compare.setAttribute("aria-pressed", String(on));
     compare.classList.toggle("primary", on);
     compare.textContent = on ? "Comparing" : "Hold to compare";
+    play(on ? "press" : "release");
     send({ type: "set_compare", value: on });
   }
   compare.addEventListener("pointerdown", (event) => {
@@ -254,9 +330,10 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
         .join(""),
     );
     // Not while it is being dragged: the engine's answer trails the pointer.
-    if (stale || drag) return;
+    if (stale || drag || glide.active) return;
     tone = Math.round(state.tone);
     room = Math.round(state.room);
+    [shownTone, shownRoom] = [tone, room];
     draw();
   };
 }

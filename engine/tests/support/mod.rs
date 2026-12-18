@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use hushy_engine::{CaptureFn, Command, DefaultMics, Device, Devices, Engine, PlaybackFn, Stream};
+use hushy_engine::{
+    CaptureFn, Command, DefaultMics, Device, Devices, Engine, Hotkeys, PlaybackFn, Stream,
+};
 
 pub const RATE: u32 = 48_000;
 /// 10 ms, the block size the fake devices run at.
@@ -23,6 +25,9 @@ struct Hardware {
     failed: HashMap<String, Arc<AtomicBool>>,
     defaults: DefaultMics,
     refuses_defaults: bool,
+    default_output: Option<String>,
+    hands_free: Vec<String>,
+    equalizer_apo: bool,
 }
 
 #[derive(Clone, Default)]
@@ -69,6 +74,20 @@ impl FakeDevices {
         self.0.lock().unwrap().refuses_defaults = true;
     }
 
+    /// Makes a microphone a Bluetooth headset's hands-free one.
+    pub fn make_hands_free(&self, id: &str) {
+        self.0.lock().unwrap().hands_free.push(id.into());
+    }
+
+    pub fn install_equalizer_apo(&self) {
+        self.0.lock().unwrap().equalizer_apo = true;
+    }
+
+    /// Makes an output the one the system plays sound on.
+    pub fn set_default_output(&self, id: &str) {
+        self.0.lock().unwrap().default_output = Some(id.into());
+    }
+
     pub fn set_rate(&self, id: &str, rate: u32) {
         self.0.lock().unwrap().rates.insert(id.into(), rate);
     }
@@ -106,10 +125,16 @@ impl FakeDevices {
     /// Takes the next frames an output plays. Silence if nothing is playing.
     pub fn hear(&self, id: &str, frames: usize, channels: usize) -> Vec<f32> {
         let mut buffer = vec![0.0; frames * channels];
-        if let Some((_, fill)) = self.0.lock().unwrap().playbacks.get_mut(id) {
-            fill(&mut buffer, channels);
-        }
+        self.hear_into(id, &mut buffer, channels);
         buffer
+    }
+
+    /// Fills `buffer` with what an output plays, allocating nothing itself.
+    /// Left as it is if nothing is playing.
+    pub fn hear_into(&self, id: &str, buffer: &mut [f32], channels: usize) {
+        if let Some((_, fill)) = self.0.lock().unwrap().playbacks.get_mut(id) {
+            fill(buffer, channels);
+        }
     }
 }
 
@@ -175,6 +200,18 @@ impl Devices for FakeDevices {
         Ok(())
     }
 
+    fn default_output(&self) -> Option<String> {
+        self.0.lock().unwrap().default_output.clone()
+    }
+
+    fn hands_free(&self, id: &str) -> bool {
+        self.0.lock().unwrap().hands_free.iter().any(|h| h == id)
+    }
+
+    fn equalizer_apo(&self) -> bool {
+        self.0.lock().unwrap().equalizer_apo
+    }
+
     fn inputs(&self) -> Vec<Device> {
         self.0.lock().unwrap().inputs.clone()
     }
@@ -202,6 +239,65 @@ impl Devices for FakeDevices {
             .insert(id.into(), (rate, fill));
         Ok(stream)
     }
+}
+
+#[derive(Default)]
+struct Keyboard {
+    registered: Vec<String>,
+    /// Keys another app holds.
+    taken: Vec<String>,
+}
+
+/// A fake system that hands out global hotkeys, which another app can hold.
+#[derive(Clone, Default)]
+pub struct FakeHotkeys(Arc<Mutex<Keyboard>>);
+
+impl FakeHotkeys {
+    /// Makes another app hold these keys.
+    pub fn take(&self, keys: &str) {
+        self.0.lock().unwrap().taken.push(keys.into());
+    }
+
+    /// The other app lets go of the keys.
+    pub fn release(&self, keys: &str) {
+        self.0.lock().unwrap().taken.retain(|k| k != keys);
+    }
+
+    /// The keys Hushy holds, sorted.
+    pub fn registered(&self) -> Vec<String> {
+        let mut keys = self.0.lock().unwrap().registered.clone();
+        keys.sort();
+        keys
+    }
+}
+
+impl Hotkeys for FakeHotkeys {
+    fn register(&mut self, keys: &str) -> Result<(), String> {
+        let mut keyboard = self.0.lock().unwrap();
+        if keyboard.taken.iter().any(|k| k == keys) || keyboard.registered.iter().any(|k| k == keys)
+        {
+            return Err(format!("{keys} is taken"));
+        }
+        keyboard.registered.push(keys.into());
+        Ok(())
+    }
+
+    fn unregister(&mut self, keys: &str) {
+        self.0.lock().unwrap().registered.retain(|k| k != keys);
+    }
+}
+
+/// A settings folder in which the sound starts unchanged: the first preset's
+/// gain and cut at 6 kHz taken away, as a user would. For tests of one
+/// processor at a time.
+pub fn flat_settings() -> tempfile::TempDir {
+    let settings = tempfile::tempdir().unwrap();
+    let mut engine = Engine::new(FakeDevices::default(), settings.path());
+    engine.send(Command::SetGain(0.0));
+    for band in 0..5 {
+        engine.send(Command::ResetBand(band));
+    }
+    settings
 }
 
 pub fn select(engine: &mut Engine, input: &str, output: &str) {
