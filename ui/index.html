@@ -112,6 +112,18 @@
             <label id="hold"></label>
             <label id="release"></label>
           </section>
+          <section class="strip" aria-label="Compressor">
+            <header><h2 class="type-label">Compressor</h2><button type="button" id="compressor-on" class="toggle" role="switch" aria-label="Compressor"></button></header>
+            <div class="strip-columns narrow"><div id="comp-threshold"></div><div id="ratio"></div><div id="comp-meter"></div></div>
+            <label id="comp-attack"></label>
+            <label id="comp-release"></label>
+            <label id="makeup"></label>
+          </section>
+          <section class="strip" aria-label="Limiter">
+            <header><h2 class="type-label">Limiter</h2><button type="button" id="limiter-on" class="toggle" role="switch" aria-label="Limiter"></button></header>
+            <div class="strip-columns"><div id="ceiling"></div><div id="limit-meter"></div></div>
+            <label id="limit-release"></label>
+          </section>
           <section class="strip" aria-label="Output">
             <header><h2 class="type-label">Output</h2></header>
             <div class="strip-columns"><div id="level-meter"></div></div>

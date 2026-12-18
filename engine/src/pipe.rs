@@ -1,16 +1,20 @@
 //! Carries audio from the capture callback to the playback callback.
 //! Audio is mono in between: input channels are averaged, output channels get copies.
-//! Input gain, noise cancellation, the equalizer, the gate and room run on the
-//! capture side, in that order, unless bypassed.
+//! Input gain, noise cancellation, the equalizer, the gate, the compressor, room
+//! and the limiter run on the capture side, in that order, unless bypassed.
 //! Mute comes last, on the playback side, so that nothing gets past it.
+//! The limiter is the last stage that can raise the level: what comes after it
+//! only reads between samples it put out, or turns them down.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use crate::compressor::LevelCompressor;
 use crate::controls::{Controls, Ramp, Value};
 use crate::drift::DriftReader;
 use crate::eq::Equalizer;
 use crate::gate::NoiseGate;
+use crate::limiter::PeakLimiter;
 use crate::meters::Levels;
 use crate::noise::{DELAY_SECONDS, NoiseFilter};
 use crate::room::Room;
@@ -33,7 +37,9 @@ pub(crate) fn pipe(
     let mut filter = NoiseFilter::new(rate, controls.clone(), levels.clone());
     let mut eq = Equalizer::new(rate, controls.clone());
     let mut gate = NoiseGate::new(rate, controls.clone(), levels.clone());
+    let mut compressor = LevelCompressor::new(rate, controls.clone(), levels.clone());
     let mut room = Room::new(rate, controls.clone());
+    let mut limiter = PeakLimiter::new(rate, controls.clone(), levels.clone());
     let volume = |muted: bool| if muted { 0.0 } else { 1.0 };
     let started_muted = controls.mute.load(Ordering::Relaxed);
     let mut fader = Ramp::new(volume(started_muted), rate, MUTE_SECONDS);
@@ -58,13 +64,16 @@ pub(crate) fn pipe(
         let mut loudest = 0.0_f32;
         eq.update();
         gate.update();
+        compressor.update();
         room.update();
+        limiter.update();
         for frame in data.chunks_exact(channels) {
             let mono = frame.iter().sum::<f32>() / channels as f32 * gain.next(target);
             loudest = loudest.max(mono.abs());
             // Full only if playback stalled; dropping the sample is all we can do.
             filter.push(mono, &mut |s| {
-                let _ = producer.push(room.process(gate.process(eq.process(s))));
+                let voice = compressor.process(gate.process(eq.process(s)));
+                let _ = producer.push(limiter.process(room.process(voice)));
             });
         }
         input_levels.gained.raise(loudest);
@@ -95,6 +104,9 @@ pub(crate) fn pipe(
             1.0
         };
         let mute = controls.mute.load(Ordering::Relaxed);
+        // Reading between two samples cannot go past both, but rounding can by a
+        // hair; and audio limited before the ceiling was lowered is still waiting.
+        let ceiling = controls.ceiling();
         let waiting = consumer.slots();
         for frame in data.chunks_exact_mut(channels) {
             let sample = if primed {
@@ -107,7 +119,7 @@ pub(crate) fn pipe(
                 drift.reset();
             }
             // Gain can push past full scale, which devices cannot play.
-            let sample = sample.unwrap_or(0.0).clamp(-1.0, 1.0);
+            let sample = sample.unwrap_or(0.0).clamp(-ceiling, ceiling);
             frame.fill(sample * fader.next(volume(mute)));
         }
         levels.output.add(data);

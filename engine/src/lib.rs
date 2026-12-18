@@ -1,5 +1,6 @@
 //! The Hushy audio engine, driven through [`Engine::send`] and [`Engine::state`].
 
+mod compressor;
 mod controls;
 mod default_mic;
 mod devices;
@@ -7,6 +8,7 @@ mod drift;
 mod eq;
 mod gate;
 mod guard;
+mod limiter;
 mod meters;
 mod noise;
 mod pipe;
@@ -16,9 +18,11 @@ mod system;
 #[cfg(windows)]
 mod windows_mics;
 
+pub use compressor::Compressor;
 pub use devices::{CaptureFn, DefaultMics, Device, Devices, PlaybackFn, Stream};
 pub use eq::{Band, FilterType};
 pub use gate::Gate;
+pub use limiter::Limiter;
 pub use meters::{Meter, Meters};
 pub use system::SystemDevices;
 
@@ -66,6 +70,24 @@ pub enum Command {
     SetGateHold(f32),
     /// How long the gate takes to close, 10 to 1000 ms.
     SetGateRelease(f32),
+    /// Turns the compressor on or off, keeping its values.
+    SetCompressorOn(bool),
+    /// The level over which the compressor turns the voice down, -60 to 0 dBFS.
+    SetCompressorThreshold(f32),
+    /// dB over the threshold in for each dB out, 1 to 20.
+    SetCompressorRatio(f32),
+    /// How fast the compressor turns down, 0.1 to 100 ms.
+    SetCompressorAttack(f32),
+    /// How fast the compressor lets go, 10 to 1000 ms.
+    SetCompressorRelease(f32),
+    /// The gain added after the compressor, 0 to 24 dB.
+    SetCompressorMakeup(f32),
+    /// Turns the limiter on or off, keeping its values.
+    SetLimiterOn(bool),
+    /// The level no sample sent goes over, -24 to 0 dBFS.
+    SetLimiterCeiling(f32),
+    /// How fast the limiter lets go, 1 to 1000 ms.
+    SetLimiterRelease(f32),
     /// Leaves tone, room and bands out while true, to compare. Not remembered.
     SetCompare(bool),
     /// Sends silence instead of the microphone, whatever else is on.
@@ -110,6 +132,10 @@ pub struct State {
     pub eq_curve: Vec<f32>,
     pub gate_on: bool,
     pub gate: Gate,
+    pub compressor_on: bool,
+    pub compressor: Compressor,
+    pub limiter_on: bool,
+    pub limiter: Limiter,
     pub tone: f32,
     pub room: f32,
     /// The filters the tone comes to, and the sample rate they run at: with the
@@ -184,6 +210,10 @@ impl Engine {
         engine.state.eq = saved.eq.map(Band::in_range);
         engine.state.gate_on = saved.gate_on;
         engine.state.gate = saved.gate.in_range();
+        engine.state.compressor_on = saved.compressor_on;
+        engine.state.compressor = saved.compressor.in_range();
+        engine.state.limiter_on = saved.limiter_on;
+        engine.state.limiter = saved.limiter.in_range();
         engine.state.tone = tone_in_range(saved.tone);
         engine.state.room = room_in_range(saved.room);
         engine.apply_controls();
@@ -242,6 +272,15 @@ impl Engine {
             Command::SetGateAttack(ms) => self.tune_gate(|gate| gate.attack_ms = ms),
             Command::SetGateHold(ms) => self.tune_gate(|gate| gate.hold_ms = ms),
             Command::SetGateRelease(ms) => self.tune_gate(|gate| gate.release_ms = ms),
+            Command::SetCompressorOn(on) => self.tune(|state| state.compressor_on = on),
+            Command::SetCompressorThreshold(db) => self.tune_compressor(|c| c.threshold_db = db),
+            Command::SetCompressorRatio(ratio) => self.tune_compressor(|c| c.ratio = ratio),
+            Command::SetCompressorAttack(ms) => self.tune_compressor(|c| c.attack_ms = ms),
+            Command::SetCompressorRelease(ms) => self.tune_compressor(|c| c.release_ms = ms),
+            Command::SetCompressorMakeup(db) => self.tune_compressor(|c| c.makeup_db = db),
+            Command::SetLimiterOn(on) => self.tune(|state| state.limiter_on = on),
+            Command::SetLimiterCeiling(db) => self.tune_limiter(|l| l.ceiling_db = db),
+            Command::SetLimiterRelease(ms) => self.tune_limiter(|l| l.release_ms = ms),
             Command::SetTone(tone) => self.tune(|state| state.tone = tone_in_range(tone)),
             Command::SetRoom(room) => self.tune(|state| state.room = room_in_range(room)),
             Command::SetCompare(on) => self.tune(|state| state.compare = on),
@@ -264,6 +303,20 @@ impl Engine {
         self.tune(|state| {
             change(&mut state.gate);
             state.gate = state.gate.in_range();
+        });
+    }
+
+    fn tune_compressor(&mut self, change: impl FnOnce(&mut Compressor)) {
+        self.tune(|state| {
+            change(&mut state.compressor);
+            state.compressor = state.compressor.in_range();
+        });
+    }
+
+    fn tune_limiter(&mut self, change: impl FnOnce(&mut Limiter)) {
+        self.tune(|state| {
+            change(&mut state.limiter);
+            state.limiter = state.limiter.in_range();
         });
     }
 
@@ -309,6 +362,10 @@ impl Engine {
             eq: self.state.eq,
             gate_on: self.state.gate_on,
             gate: self.state.gate,
+            compressor_on: self.state.compressor_on,
+            compressor: self.state.compressor,
+            limiter_on: self.state.limiter_on,
+            limiter: self.state.limiter,
             tone: self.state.tone,
             room: self.state.room,
             previous_mics: self.previous_mics.clone(),
@@ -395,6 +452,14 @@ impl Engine {
             .gate_on
             .store(state.gate_on, Ordering::Relaxed);
         self.controls.gate.set(state.gate);
+        self.controls
+            .compressor_on
+            .store(state.compressor_on, Ordering::Relaxed);
+        self.controls.compressor.set(state.compressor);
+        self.controls
+            .limiter_on
+            .store(state.limiter_on, Ordering::Relaxed);
+        self.controls.limiter.set(state.limiter);
         self.controls.tone.set(state.tone);
         self.controls.room.set(state.room);
         self.controls

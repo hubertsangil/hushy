@@ -5,7 +5,7 @@ use std::path::Path;
 use std::{fs, io};
 
 use crate::eq::{BANDS, default_bands};
-use crate::{Band, DefaultMics, Device, Gate};
+use crate::{Band, Compressor, DefaultMics, Device, Gate, Limiter};
 
 #[derive(PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Settings {
@@ -33,6 +33,16 @@ pub(crate) struct Settings {
     pub gate_on: bool,
     #[serde(default)]
     pub gate: Gate,
+    /// Off unless the user turned it on.
+    #[serde(default)]
+    pub compressor_on: bool,
+    #[serde(default)]
+    pub compressor: Compressor,
+    /// Off unless the user turned it on.
+    #[serde(default)]
+    pub limiter_on: bool,
+    #[serde(default)]
+    pub limiter: Limiter,
     #[serde(default)]
     pub tone: f32,
     #[serde(default)]
@@ -63,6 +73,10 @@ impl Default for Settings {
             eq: default_bands(),
             gate_on: false,
             gate: Gate::default(),
+            compressor_on: false,
+            compressor: Compressor::default(),
+            limiter_on: false,
+            limiter: Limiter::default(),
             tone: 0.0,
             room: 0.0,
             previous_mics: None,
