@@ -29,7 +29,7 @@ Black and white, Geist (tight only at title sizes and up), depth from gray steps
 
 **Text contrast.** `--text-primary` and `--text-secondary` pass 4.5:1 on all three backgrounds in both themes, also with High contrast (lowest: 6.2:1, `--text-secondary` on `--bg-raised` in light). `--text-disabled` does not (about 2:1 to 2.7:1): use it for disabled controls and inactive graphics, never for text someone needs to read. `npm run build` checks every pair (`scripts/contrast.mjs`; `npm run contrast` lists them).
 
-**Spacing and shape.** Spacing from `--space-*`. Radius: 12 panels, dialogs and window; 8 controls; 6 items nested inside an 8 control with a 2-4 px inset; 4 small fields, thumbs and tooltips; full for toggles.
+**Spacing and shape.** Spacing from `--space-*`. Radius: 12 panels, dialogs and window; 8 controls; 6 items nested inside an 8 control with a 2 px inset, 4 with a 4 px inset (the two-option switchers' pill sits 4 px in, so the dark frame reads as a track); 4 small fields, thumbs and tooltips; full for toggles.
 
 **Icons.** 16 px line icons, 1.4 stroke, `currentColor`. The mic mesh comes from the brand kit and follows `brand/GUIDE.md`.
 
@@ -86,6 +86,8 @@ Choices so far:
 - Two-option switchers have one pill that slides to the pressed option in 200 ms on `--ease-out`; the labels' colour fades in 150 ms. Reduce motion moves the pill at once.
 - A dropdown's menu grows from its button (97% and 4 px, fading in) in 150 ms on `--ease-out`; it closes at once. Reduce motion fades only.
 - Changing theme spreads the new theme in a circle from the chosen tile (the click, or the focused tile for arrow keys) in 400 ms on `--ease-out`. Reduce motion crossfades in 150 ms.
+- Success (`ui/success.ts`): Done, New preset, Duplicate, Import and Export answer an action that worked (never a failure or a cancelled file dialog) by turning the label into a check for 1.1 s: it pops in from 60% in 200 ms and its stroke draws in 250 ms on `--ease-out`, then the label returns as it fades out in 150 ms. Ten 3-4 px `--text-primary` dots burst from the button's edge 18-36 px outward, shrinking and fading over 450-600 ms. The preset actions play `confirm` and tell screen readers ("Preset exported"). Done shows the check and closes its view 400 ms later; Esc closes at once. Reduce motion: no dots, the check only fades, Done closes at once.
+- Preset rows move so the eye can follow them (`ui/presets.ts`). A new row (New preset, Import) fades in from 96% and 6 px up in 300 ms and its row glows `--bg-raised` for about 1 s; it scrolls into view. Duplicate divides like a cell in 460 ms: the row stretches (97% × 112%), and the copy, born under it, pulls down to its place with a small squash and overshoot while the row settles. Delete folds the row's height to 0 at 94% in 260 ms while ten dots burst from it, and tells screen readers "Preset deleted". Rows between slide to their new places in 280 ms (all on `--ease-out`). Reduce motion: rows snap; only the glow's colour fades.
 - The delete dialog fades in from 96% in 200 ms on `--ease-out` with its backdrop, and leaves in 150 ms. Reduce motion fades only.
 - 'You are ready' plays the turn-on ripple once (300 ms, rings 0/40/70/90 ms, outer ring overshoots to 103%); a newly reached step mark fills from the left in 250 ms. Reduce motion fades the mesh in over 200 ms and fills marks at once.
 - A microphone that clips by itself reads "! Your microphone is too loud. Lower its level in your sound settings"; clipping added by gain reads "! Your voice is too loud. Lower the gain".

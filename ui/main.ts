@@ -19,6 +19,8 @@ import { presetRows, type PresetCommand } from "./presets";
 import { CABLE } from "./cable";
 import { setupView as setupGuide, type SetupState } from "./setup";
 import { describe, type StatusState } from "./status";
+import { reduced } from "./glide";
+import { clearSuccess, succeed } from "./success";
 
 /** Mirrors the engine's `State`. */
 interface State extends StatusState, HotkeyState, SetupState {
@@ -132,9 +134,7 @@ const showPreset = dropdown($("#preset"), "Preset", async () => {}, (id) =>
 const showClip = clipView($("#test"), (command) => void send(command));
 const showHotkeys = hotkeyRows($("#hotkey-rows"), $("#hotkey-problem"), (command) => void send(command));
 const showAppearance = appearancePage($("#settings-appearance"), (command) => void send(command));
-const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) =>
-  void send(command),
-);
+const showPresetRows = presetRows($("#preset-rows"), $<HTMLDialogElement>("#delete-dialog"), (command) => send(command));
 
 function render(state: State) {
   const before = current;
@@ -617,18 +617,51 @@ autostart.addEventListener("click", () => {
   void invoke<boolean>("set_start_with_computer", { on }).then(showAutostart, showAutostartProblem);
 });
 openTest.addEventListener("click", () => showSubView(testView, "Test"));
-$("#new-preset").addEventListener("click", () => void send({ type: "create_preset" }));
-$("#import-preset").addEventListener("click", async () => render(await invoke<State>("import_preset")));
-$("#export-preset").addEventListener("click", async () => {
-  if (current?.preset) render(await invoke<State>("export_preset", { id: current.preset }));
+const presetCount = () => current?.presets.length ?? 0;
+const newPreset = $<HTMLButtonElement>("#new-preset");
+newPreset.addEventListener("click", async () => {
+  const before = presetCount();
+  await send({ type: "create_preset" });
+  if (presetCount() > before) succeed(newPreset, "Preset added");
+});
+
+/** Import and Export: a cancelled file dialog gives null and changes nothing. */
+async function presetFile(button: HTMLElement, command: string, args: Record<string, string>, said: string) {
+  const state = await invoke<State | null>(command, args);
+  if (!state) return;
+  render(state);
+  if (!state.preset_problem) succeed(button, said);
+}
+const importPreset = $<HTMLButtonElement>("#import-preset");
+const exportPreset = $<HTMLButtonElement>("#export-preset");
+importPreset.addEventListener("click", () => void presetFile(importPreset, "import_preset", {}, "Preset imported"));
+exportPreset.addEventListener("click", () => {
+  if (current?.preset) void presetFile(exportPreset, "export_preset", { id: current.preset }, "Preset exported");
 });
 
 setupCable.addEventListener("click", () => showSetup(true));
-done.addEventListener("click", () => {
-  // Leaving the Test view ends a recording or playback; the clip stays.
+/** Leaving Test ends a recording or playback; the clip stays. */
+function stopClip() {
   const clip = current?.clip;
   if (subView === testView && (clip?.recording || clip?.playing)) void send({ type: "stop_clip" });
+}
+
+// A click shows the check for a moment before the view goes; Esc leaves at once.
+let closing = 0;
+function closeSubView() {
+  clearTimeout(closing);
+  closing = 0;
+  stopClip();
   showSubView(null);
+  // So the check is not still there when Done shows again.
+  clearSuccess(done);
+}
+done.addEventListener("click", () => {
+  if (closing) return;
+  if (reduced()) return closeSubView();
+  stopClip();
+  succeed(done, "", false);
+  closing = window.setTimeout(closeSubView, 400);
 });
 
 // Esc closes Settings, Test or the cable step as Done does, unless something
@@ -637,7 +670,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented || done.hidden) return;
   if (document.querySelector("dialog[open]")) return;
   event.preventDefault();
-  done.click();
+  closeSubView();
 });
 
 /** While the clip records or plays, its time and waveform move on their own. */

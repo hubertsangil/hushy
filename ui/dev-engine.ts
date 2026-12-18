@@ -147,6 +147,16 @@ function start() {
     else if (type === "set_hotkey") {
       state.recording_hotkey = null;
       state.hotkeys = state.hotkeys.map((h: { action: string }) => (h.action === value.action ? { ...h, keys: value.keys } : h));
+    } else if (type === "create_preset" || type === "duplicate_preset") {
+      // Roughly as the engine: a copy after its row; New preset puts the copy in use.
+      const from = type === "create_preset" ? state.preset : value;
+      const at = state.presets.findIndex((p: { id: string }) => p.id === from);
+      const copy = { id: `dev-${Date.now()}`, name: `${state.presets[at].name} copy` };
+      state.presets = [...state.presets.slice(0, at + 1), copy, ...state.presets.slice(at + 1)];
+      if (type === "create_preset") state.preset = copy.id;
+    } else if (type === "delete_preset" && state.presets.length > 1) {
+      state.presets = state.presets.filter((p: { id: string }) => p.id !== value);
+      if (state.preset === value) state.preset = state.presets[0].id;
     } else if (type === "next_preset") {
       const at = state.presets.findIndex((p: { id: string }) => p.id === state.preset);
       state.preset = state.presets[(at + 1) % state.presets.length].id;

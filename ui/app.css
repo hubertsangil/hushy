@@ -146,6 +146,14 @@ main {
 #simple {
   position: relative;
   padding-top: 42px;
+  container-type: size; /* the meters and the mesh size themselves to what the window leaves */
+}
+
+/* The meters and faders run from the top of the view to 16 above the bottom
+   bar (58 above and 84 + 16 + 16 below, plus their 51 of labels). */
+#simple .meter,
+#simple .fader {
+  --track: calc(100cqh - 170px);
 }
 
 .meter,
@@ -244,30 +252,22 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+/* Clipping: the track is framed and an inverted callout with a warning icon
+   sits beside it, its tail pointing at the frame. It lives inside the track,
+   so it takes no room and covers nothing in the column. It opens to the right;
+   meters with a scale (which fills that side) open it to the left. Both read
+   without color. */
 .clip-box {
   position: absolute;
-  top: -36px;
-  left: 18px;
+  top: 0;
+  left: calc(100% + 17px);
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
   background: var(--action-bg);
   color: var(--action-text);
-}
-
-.hero {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-}
-
-.mesh {
-  display: grid;
-  place-items: center;
-  width: 300px;
   transform-origin: left center;
   animation: clip-in 200ms var(--ease-out);
 }
@@ -313,7 +313,26 @@ main {
 
 :root[data-motion="reduce"] .clip-box {
   animation: none;
-  height: 300px;
+}
+
+.hero {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center; /* centered between the title bar and the bottom bar */
+  padding: var(--space-4) 0;
+  /* What is left of the view after the bottom bar, the status (114 + 22) and
+     the hero's own padding goes to the mesh. */
+  --mesh: clamp(300px, calc(100cqh - 84px - 136px - 32px), 460px);
+}
+
+.mesh {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--mesh);
+  height: var(--mesh);
   border-radius: var(--radius-full);
   background: var(--bg-surface);
   color: var(--text-disabled);
@@ -330,8 +349,8 @@ main {
 
 .mesh svg {
   grid-area: 1 / 1;
-  width: 269px;
-  height: 269px;
+  width: 89.7%; /* 269 of 300 */
+  height: 89.7%;
   fill: currentColor;
 }
 
@@ -390,8 +409,8 @@ main {
   /* Above the dots: their transforms and opacity paint them over a plain sibling. */
   position: relative;
   z-index: 1;
-  width: 300px;
-  height: 300px;
+  width: 100%;
+  height: 100%;
   fill: none;
   stroke: var(--text-primary);
   stroke-width: 8;
@@ -930,7 +949,7 @@ main {
   display: flex;
   width: 216px;
   height: 36px;
-  padding: 2px;
+  padding: 4px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   transform: translateX(-50%);
@@ -941,7 +960,7 @@ main {
   position: relative;
   z-index: 1;
   flex: 1;
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--text-secondary);
   text-align: center;
   transition: color 150ms ease;
@@ -954,11 +973,11 @@ main {
 :is(.segmented, .eq-views)::before {
   content: "";
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 2px);
-  border-radius: 6px;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 4px;
   background: var(--action-bg);
   transition: transform 200ms var(--ease-out);
 }
@@ -1069,6 +1088,8 @@ main {
 
 /* The Advanced view: selectors and main buttons over one strip per processor. */
 .top-bar {
+  position: relative;
+  z-index: 3; /* its menus open over the EQ and the strips' faders */
   display: flex;
   flex: none;
   align-items: center;
@@ -1187,7 +1208,7 @@ main {
   display: flex;
   height: 32px;
   margin-left: var(--space-3);
-  padding: 2px;
+  padding: 4px;
   border-radius: var(--radius-md);
   background: var(--bg-canvas);
 }
@@ -1196,7 +1217,7 @@ main {
   position: relative;
   z-index: 1;
   width: 82px;
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--text-secondary);
   text-align: center;
   transition: color 150ms ease;
@@ -1904,6 +1925,8 @@ main {
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
+  /* Only ever scrolls down: a row's motion must not make it scroll sideways. */
+  overflow-x: hidden;
   overflow-y: auto;
   list-style: none;
 }
@@ -1922,6 +1945,30 @@ main {
 .preset-row[aria-current="true"] {
   border-color: var(--border-strong);
   background: var(--bg-raised);
+}
+
+/* Row motion (ui/presets.ts). A duplicate is born under its row and pulls away. */
+.preset-row:has(+ .preset-row.arrived) {
+  position: relative;
+  z-index: 1;
+}
+
+/* A new row glows a moment, so the eye can follow it. */
+.preset-row.arrived:not([aria-current="true"]) {
+  animation: preset-arrived 1100ms var(--ease-out);
+}
+
+@keyframes preset-arrived {
+  from,
+  30% {
+    background: var(--bg-raised);
+  }
+}
+
+/* A deleted row folds away; its contents are cut as it shrinks. */
+.preset-row.leaving {
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .preset-use {
@@ -1962,6 +2009,88 @@ main {
 
 .text-action:hover {
   color: var(--text-primary);
+}
+
+/* Success (ui/success.ts): the label gives way to a check that draws itself,
+   and a few dots burst from the button. */
+:is(.button, .text-action):has(> .success-check) {
+  position: relative;
+}
+
+/* Over the hover colour too, which would bring the label back under the check. */
+.succeeded {
+  color: transparent !important;
+}
+
+.success-check {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+  pointer-events: none;
+}
+
+.primary > .success-check {
+  color: var(--action-text);
+}
+
+.succeeded > .success-check {
+  opacity: 1;
+  animation: success-pop 200ms var(--ease-out);
+}
+
+.success-check svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.succeeded > .success-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: success-draw 250ms var(--ease-out) 60ms forwards;
+}
+
+@keyframes success-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+@keyframes success-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.particles {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .small-button {
@@ -2307,7 +2436,7 @@ main {
     background-color: color-mix(in srgb, transparent, var(--text-primary) var(--state-hover));
   }
 
-  :is(.popup-footer button:hover, .eq-kinds button:hover, .text-action:hover) {
+  :is(.popup-footer button:hover, .eq-kinds button:not([aria-pressed="true"]):hover, .text-action:hover) {
     color: var(--text-primary);
   }
 
@@ -2454,6 +2583,13 @@ main {
 :root[data-motion="reduce"] .mesh .slash path {
   stroke-dashoffset: 0;
   transition: none;
+}
+
+/* The success check only fades; success.ts sends no particles. */
+:root[data-motion="reduce"] .succeeded > .success-check,
+:root[data-motion="reduce"] .succeeded > .success-check path {
+  animation: none;
+  stroke-dashoffset: 0;
 }
 
 :root[data-motion="reduce"]

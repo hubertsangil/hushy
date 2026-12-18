@@ -162,7 +162,7 @@ async fn export_preset(
     window: tauri::Window,
     engine: tauri::State<'_, Mutex<Engine>>,
     id: String,
-) -> Result<State, String> {
+) -> Result<Option<State>, String> {
     let presets = engine.lock().unwrap().state().presets;
     let name = presets.iter().find(|p| p.id == id).map(|p| p.name.clone());
     let picked = window
@@ -184,7 +184,7 @@ async fn import_preset(
     app: AppHandle,
     window: tauri::Window,
     engine: tauri::State<'_, Mutex<Engine>>,
-) -> Result<State, String> {
+) -> Result<Option<State>, String> {
     let picked = window
         .dialog()
         .file()
@@ -195,23 +195,24 @@ async fn import_preset(
     send_path(&app, &window, &engine, picked, Command::ImportPreset)
 }
 
-/// Sends the command for a picked file. Nothing picked changes nothing.
+/// Sends the command for a picked file. Nothing picked changes nothing, and
+/// gives `None`, so the window can tell a cancel from a success.
 fn send_path(
     app: &AppHandle,
     window: &tauri::Window,
     engine: &Mutex<Engine>,
     picked: Option<tauri_plugin_dialog::FilePath>,
     command: impl FnOnce(std::path::PathBuf) -> Command,
-) -> Result<State, String> {
+) -> Result<Option<State>, String> {
     let Some(picked) = picked else {
-        return Ok(engine.lock().unwrap().state());
+        return Ok(None);
     };
     let path = picked.into_path().map_err(|error| error.to_string())?;
     let mut engine = engine.lock().unwrap();
     engine.send(command(path));
     let state = engine.state();
     changed(app, &state, Some(window.label()), true);
-    Ok(state)
+    Ok(Some(state))
 }
 
 /// Asked for 30 times a second by the window and the tray popup while they show.
