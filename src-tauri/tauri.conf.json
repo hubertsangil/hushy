@@ -17,6 +17,7 @@
         "title": "Hushy",
         "width": 960,
         "height": 700,
+        "visible": false,
         "resizable": false,
         "maximizable": false,
         "decorations": false,
@@ -26,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

@@ -694,7 +694,22 @@ void appWindow.listen<State>("state", (event) => {
   if (!sending) render(event.payload);
 });
 // A first start, with no microphone chosen yet, opens the guide.
-void invoke<State>("state").then((state) => {
-  render(state);
-  if (state.input === null) showSetup(false);
-});
+// The window is created hidden and shown once this has drawn, so it never
+// appears half built. A timer shows it anyway if something here fails.
+const reveal = () => {
+  void appWindow.show().catch(() => {});
+  void appWindow.setFocus().catch(() => {});
+};
+const fallback = window.setTimeout(reveal, 3000);
+void invoke<State>("state")
+  .then(async (state) => {
+    render(state);
+    if (state.input === null) showSetup(false);
+    await document.fonts.ready;
+    // Two frames, so the first paint is done before the window shows.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  })
+  .finally(() => {
+    window.clearTimeout(fallback);
+    reveal();
+  });

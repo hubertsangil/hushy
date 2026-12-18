@@ -1,3 +1,5 @@
+import { succeed } from "./success";
+
 /** Mirrors the engine's `ClipState`. */
 export interface Clip {
   recording: boolean;
@@ -57,6 +59,7 @@ export function clipView(root: HTMLElement, send: (command: ClipCommand) => void
   const again = $<HTMLButtonElement>("#clip-again");
   const remove = $<HTMLButtonElement>("#clip-delete");
   let view: ClipView = { clip: null, clip_processed: true, clip_problem: null, bypass: false };
+  let wasRecording = false;
 
   main.addEventListener("click", () => {
     const { clip } = view;
@@ -110,6 +113,9 @@ export function clipView(root: HTMLElement, send: (command: ClipCommand) => void
   return function show(next: ClipView) {
     view = next;
     const { clip } = next;
+    // A recording that ended with a clip: the button shows a check and dots burst.
+    if (wasRecording && clip && !clip.recording && !next.clip_problem) succeed(main, "Clip recorded");
+    wasRecording = clip?.recording ?? false;
     sentence.textContent = say(next);
     sentence.classList.toggle("warning", sentence.textContent.startsWith("!"));
     drawWave(clip);

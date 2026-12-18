@@ -632,12 +632,16 @@ main {
   }
 }
 
+/* Padded, with the same negative margin, so the scrolling box does not clip a
+   row's focus ring (it sits 3 px outside), which left only its corners showing. */
 .mic-rows {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  width: 600px;
+  width: 612px;
   min-height: 0;
+  margin: -6px;
+  padding: 6px;
   overflow-y: auto;
 }
 
@@ -648,6 +652,8 @@ main {
   gap: var(--space-4);
   height: 72px;
   padding: 0 var(--space-5) 0 var(--space-5);
+  /* Transparent until chosen, so choosing a row moves nothing. */
+  border: var(--border-thin) solid transparent;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
@@ -719,6 +725,20 @@ main {
   margin-top: var(--space-4);
   padding-left: var(--space-5);
   color: var(--text-primary);
+}
+
+.privacy-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 600px;
+  margin-top: var(--space-4);
+  padding-left: var(--space-5);
+}
+
+.privacy-help .button {
+  flex: none;
+  padding: 0 var(--space-5);
 }
 
 .setup-buttons {
@@ -2013,7 +2033,7 @@ main {
 
 /* Success (ui/success.ts): the label gives way to a check that draws itself,
    and a few dots burst from the button. */
-:is(.button, .text-action):has(> .success-check) {
+:is(.button, .text-action, .keycap, .play-button):has(> .success-check) {
   position: relative;
 }
 
@@ -2034,7 +2054,8 @@ main {
   pointer-events: none;
 }
 
-.primary > .success-check {
+.primary > .success-check,
+.play-button > .success-check {
   color: var(--action-text);
 }
 
@@ -2069,6 +2090,64 @@ main {
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* Setup successes: a picked microphone's dot pops in, an installed cable's check
+   draws itself with a pop, and the card glows. */
+/* Only for a pick the user made; the first, automatic pick appears at once. */
+.mic-row.picked > .radio::after {
+  animation: radio-pop 220ms var(--ease-out);
+}
+
+@keyframes radio-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+
+.card-status .icon.arrived {
+  overflow: visible;
+  animation: icon-pop 360ms var(--ease-out);
+}
+
+.card-status .icon.arrived path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: success-draw 300ms var(--ease-out) 80ms forwards;
+}
+
+@keyframes icon-pop {
+  from {
+    transform: scale(0.5) rotate(-12deg);
+  }
+  55% {
+    transform: scale(1.3) rotate(4deg);
+  }
+}
+
+.card.glow {
+  animation: card-glow 1100ms var(--ease-out);
+}
+
+@keyframes card-glow {
+  from {
+    background: var(--bg-raised);
+  }
+}
+
+:root[data-motion="reduce"] .card-status .icon.arrived,
+:root[data-motion="reduce"] .mic-row.picked > .radio::after {
+  animation: none;
+}
+
+:root[data-motion="reduce"] .card-status .icon.arrived path {
+  animation: none;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
 }
 
 .particles {
