@@ -21,7 +21,8 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@lucasmarkes/hairline": "^0.5.1",
-    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/api": "^2.13.0",
+    "lottie-web": "^5.13.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

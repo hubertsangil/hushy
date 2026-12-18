@@ -2794,3 +2794,55 @@ main {
     opacity: 0;
   }
 }
+
+/* The splash covers the window while the brand animation plays (ui/splash.ts). */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  outline: none;
+  transition: opacity 250ms var(--ease-out);
+}
+
+.splash.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+}
+
+.splash-art {
+  width: min(720px, 90%);
+  aspect-ratio: 1000 / 420;
+  opacity: 0;
+}
+
+/* The file is white; draw it in the text color of the theme (white on dark, black on light). */
+.splash-art [fill="rgb(255,255,255)"] {
+  fill: var(--text-primary);
+}
+
+.splash-art [stroke="rgb(255,255,255)"] {
+  stroke: var(--text-primary);
+}
+
+.splash.ready .splash-art {
+  opacity: 1;
+}
+
+/* Reduce motion: the finished lockup fades in and out. */
+:root[data-motion="reduce"] .splash-art {
+  transition: opacity 200ms var(--ease-out);
+}
+
+:root[data-motion="reduce"] .splash.leaving {
+  transition-duration: 150ms;
+}
