@@ -28,4 +28,4 @@ The full license text and copyright notice of every package that goes into the a
 
 ## Tools used to make Hushy
 
-The agent skills in `.claude/skills` that Hushy did not write (`earshot`, `real-sound`, MIT, by Leon Lin) are not in the repository: `skills-lock.json` names them and the skills tool restores them. Nothing from them ends up in the app.
+The `.claude` folder, which holds the author's local agent settings and skills, is not in the repository. `skills-lock.json` names the agent skills that Hushy did not write (`earshot`, `real-sound`, MIT, by Leon Lin). Nothing from them ends up in the app.
