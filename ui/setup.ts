@@ -68,6 +68,7 @@ export function setupView(
   let state: SetupState | null = null;
   let steps: Step[] = [];
   let step = 0;
+  let marked = -1; // the last step whose mark has filled, so a mark fills once
   let cableOnly = false;
   /** The microphone picked here, which is chosen on Continue. */
   let picked: string | null = null;
@@ -84,7 +85,13 @@ export function setupView(
     root.classList.toggle("alone", cableOnly);
     $("#step-marks").hidden = cableOnly;
     $("#setup-buttons").hidden = cableOnly;
-    $(".marks").innerHTML = steps.map((_, i) => `<span class="${i <= step ? "reached" : ""}"></span>`).join("");
+    $(".marks").innerHTML = steps
+      .map((_, i) => {
+        const classes = [i <= step ? "reached" : "", i <= step && i > marked && i > 0 ? "arrived" : ""];
+        return `<span class="${classes.join(" ").trim()}"></span>`;
+      })
+      .join("");
+    marked = Math.max(marked, step);
     $("#step-count").textContent = `Step ${step + 1} of ${steps.length}`;
     back.hidden = step === 0;
     next.textContent = current === "ready" ? "Start using Hushy" : "Continue";
@@ -240,6 +247,7 @@ export function setupView(
       // Fixed while the guide shows, so the step count never jumps.
       steps = state.cable ? ["microphone", "ready"] : ["microphone", "cable", "ready"];
       step = 0;
+      marked = -1;
       picked = null;
       render(state);
       show();
