@@ -1,4 +1,5 @@
 import { duration, glider } from "./glide";
+import { play } from "./sound";
 
 export type PadCommand =
   | { type: "set_tone" | "set_room"; value: number }
@@ -24,6 +25,10 @@ const SPOTS = [
 ];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+/** The dots' grid, as drawn: 24 columns 20.17 apart from x 16, 7 rows 22 apart from y 14. */
+const dotColumn = (x: number) => clamp(Math.round((x - 16) / 20.17), 0, 23);
+const dotRow = (y: number) => clamp(Math.round((y - 14) / 22), 0, 6);
+const SPOT_SOUNDS = ["spot-natural", "spot-warm", "spot-clear", "spot-studio"];
 const xAt = (tone: number) => CENTER + (tone / 100) * REACH;
 const yAt = (room: number) => DRY - (room / 100) * (DRY - FULL);
 const showTone = (tone: number) =>
@@ -65,7 +70,7 @@ function dots() {
 export function voicePad(root: HTMLElement, send: (command: PadCommand) => void) {
   const grid = dots();
   root.innerHTML = `
-    <div class="pad-area">
+    <div class="pad-area" data-sound="off">
       <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" aria-hidden="true">
         ${grid.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="1"/>`).join("")}
         <circle class="pad-neutral" cx="${CENTER}" cy="${DRY}" r="7"/>
@@ -87,12 +92,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
         )
         .join("")}
     </div>
-    <div class="pad-spots">
+    <div class="pad-spots" data-sound="off">
       ${SPOTS.map((s) => `<button type="button" class="button type-label">${s.name}</button>`).join("")}
     </div>
     <svg class="pad-curve" viewBox="0 0 ${CURVE_WIDTH} ${CURVE_HEIGHT}" width="${CURVE_WIDTH}" height="${CURVE_HEIGHT}" aria-hidden="true"><path/></svg>
-    <button type="button" class="button pad-compare type-label" aria-pressed="false">Hold to compare</button>
-    <button type="button" class="button pad-reset type-label">Reset</button>`;
+    <button type="button" class="button pad-compare type-label" aria-pressed="false" data-sound="off">Hold to compare</button>
+    <button type="button" class="button pad-reset type-label" data-sound="off">Reset</button>`;
   const find = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const area = find(".pad-area");
   const thumb = find<HTMLButtonElement>(".pad-thumb");
@@ -112,6 +117,26 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
   /** Where the circle is being dragged to, and where the pointer last was. */
   let drag: { x: number; y: number; fromX: number; fromY: number } | null = null;
   let comparing = false;
+  /** The dot the circle last passed over, and when it last sounded. */
+  let cell = -1;
+  let lastSound = 0;
+
+  /** The sounds of a drag: a dot passed, the Neutral line crossed, an edge reached. */
+  function cue(before: [number, number], after: [number, number]) {
+    const [[t0, r0], [t1, r1]] = [before, after];
+    const crossed = (a: number, b: number) => a !== b && ((a < 0 && b >= 0) || (a > 0 && b <= 0));
+    if (crossed(t0, t1) || (r0 > 0 && r1 === 0)) return play("detent");
+    const edge = (t1 === 100 && t0 !== 100) || (t1 === -100 && t0 !== -100) || (r1 === 100 && r0 !== 100);
+    if (edge) return play("edge");
+    const [x, y] = [xAt(t1), yAt(r1)];
+    const next = dotRow(y) * 24 + dotColumn(x);
+    const now = performance.now();
+    if (next === cell || now - lastSound < 18) return;
+    cell = next;
+    lastSound = now;
+    // Higher on the pad is a little louder: more room, more to hear.
+    play(`dot-${String(dotColumn(x)).padStart(2, "0")}`, 0.75 + 0.25 * (r1 / 100));
+  }
 
   function draw() {
     const [x, y] = [xAt(shownTone), yAt(shownRoom)];
@@ -150,6 +175,7 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     const [moved, spaced] = [t !== tone, r !== room];
     if (!moved && !spaced) return;
     const [fromTone, fromRoom] = [shownTone, shownRoom];
+    const [wasTone, wasRoom] = [tone, room];
     tone = t;
     room = r;
     if (travel) {
@@ -164,9 +190,15 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
       [shownTone, shownRoom] = [t, r];
       draw();
     }
+    if (drag && !travel) cue([wasTone, wasRoom], [t, r]);
     if (moved) send({ type: "set_tone", value: t });
     if (spaced) send({ type: "set_room", value: r });
   }
+
+  const reset = () => {
+    if (tone !== 0 || room !== 0) play("reset");
+    set(0, 0, true);
+  };
 
   const moveTo = (x: number, y: number) =>
     set(((x - CENTER) / REACH) * 100, ((DRY - y) / (DRY - FULL)) * 100);
@@ -206,7 +238,7 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     thumb.classList.remove("dragging");
   };
   for (const end of ["lostpointercapture", "pointerup", "pointercancel"]) area.addEventListener(end, release);
-  area.addEventListener("dblclick", () => set(0, 0, true));
+  area.addEventListener("dblclick", reset);
   thumb.addEventListener("keydown", (event) => {
     const step = event.shiftKey ? 1 : 5;
     const keys: Record<string, () => void> = {
@@ -219,7 +251,7 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
       PageDown: () => set(tone, room - 25),
       Home: () => set(tone - 50, room),
       End: () => set(tone + 50, room),
-      Delete: () => set(0, 0, true),
+      Delete: reset,
     };
     if (!(event.key in keys)) return;
     keys[event.key]();
@@ -254,9 +286,12 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
   }
 
   for (const [i, spot] of spots.entries()) {
-    spot.addEventListener("click", () => set(SPOTS[i].tone, SPOTS[i].room, true));
+    spot.addEventListener("click", () => {
+      play(SPOT_SOUNDS[i]);
+      set(SPOTS[i].tone, SPOTS[i].room, true);
+    });
   }
-  find(".pad-reset").addEventListener("click", () => set(0, 0, true));
+  find(".pad-reset").addEventListener("click", reset);
 
   function hold(on: boolean) {
     if (on === comparing) return;
@@ -264,6 +299,7 @@ export function voicePad(root: HTMLElement, send: (command: PadCommand) => void)
     compare.setAttribute("aria-pressed", String(on));
     compare.classList.toggle("primary", on);
     compare.textContent = on ? "Comparing" : "Hold to compare";
+    play(on ? "press" : "release");
     send({ type: "set_compare", value: on });
   }
   compare.addEventListener("pointerdown", (event) => {

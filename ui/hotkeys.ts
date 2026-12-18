@@ -2,6 +2,8 @@
 // rows of Settings. The engine keeps the keys and says which are refused or
 // not available; this only shows them and passes on the keys pressed.
 
+import { play } from "./sound";
+
 export type HotkeyAction = "noise" | "mute" | "next_preset" | "bypass";
 
 /** Mirrors the engine's `Hotkey`. Keys read `Ctrl+Alt+N`, with Super for Win or Command. */
@@ -142,6 +144,8 @@ export function hotkeyRows(
   );
 
   return (state) => {
+    // Recording ended with no problem: the keys were taken.
+    if (recording && !state.recording_hotkey && !state.hotkey_problem) play("confirm");
     recording = state.recording_hotkey;
     for (const [action, label] of LABELS) {
       const keycap = keycaps.get(action)!;

@@ -20,16 +20,43 @@ const REMEMBERED = "hushy-appearance";
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 let shown: Appearance | null = null;
 
+/** Where a theme change was asked for, so the new theme can grow from there. */
+let revealFrom: { x: number; y: number; at: number } | null = null;
+/** The engine answers in a moment; an older ask was not the cause of a change. */
+const REVEAL_WINDOW_MS = 1000;
+const REVEAL_MS = 400;
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out
+
 /** Puts the appearance on the page: `data-theme`, `data-contrast`, `data-motion`. */
 export function applyAppearance(appearance: Appearance) {
   shown = appearance;
   const root = document.documentElement;
   const theme = appearance.theme === "system" ? (systemDark.matches ? "dark" : "light") : appearance.theme;
-  root.dataset.theme = theme;
-  if (appearance.high_contrast) root.dataset.contrast = "more";
-  else delete root.dataset.contrast;
-  if (appearance.reduce_motion) root.dataset.motion = "reduce";
-  else delete root.dataset.motion;
+  const write = () => {
+    root.dataset.theme = theme;
+    if (appearance.high_contrast) root.dataset.contrast = "more";
+    else delete root.dataset.contrast;
+    if (appearance.reduce_motion) root.dataset.motion = "reduce";
+    else delete root.dataset.motion;
+  };
+  const from = revealFrom && performance.now() - revealFrom.at < REVEAL_WINDOW_MS ? revealFrom : null;
+  if (theme !== root.dataset.theme) revealFrom = null;
+  if (from && theme !== root.dataset.theme && "startViewTransition" in document) {
+    const transition = document.startViewTransition(write);
+    // Reduce motion keeps the crossfade from the CSS and draws no circle.
+    if (!appearance.reduce_motion) {
+      const { x, y } = from;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      void transition.ready.then(() =>
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: REVEAL_MS, easing: EASE_OUT, pseudoElement: "::view-transition-new(root)" },
+        ),
+      );
+    }
+  } else {
+    write();
+  }
   try {
     localStorage.setItem(REMEMBERED, JSON.stringify(appearance));
   } catch {
@@ -48,6 +75,15 @@ try {
   if (remembered) applyAppearance(JSON.parse(remembered) as Appearance);
 } catch {
   // Dark, as the page starts.
+}
+
+function reveal(point: { x: number; y: number }) {
+  revealFrom = { ...point, at: performance.now() };
+}
+
+function centerOf(el: HTMLElement) {
+  const box = el.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
 const THEMES: [Theme, string][] = [
@@ -88,7 +124,12 @@ export function appearancePage(root: HTMLElement, send: (command: AppearanceComm
       <svg class="theme-preview" viewBox="0 0 96 72" aria-hidden="true">${PREVIEWS[theme]}
         <rect class="pv-frame" x="0.5" y="0.5" width="95" height="71" rx="3.5"/></svg>
       <span class="type-label"><span class="theme-check" aria-hidden="true">✓ </span>${name}</span>`;
-    tile.addEventListener("click", () => send({ type: "set_theme", value: theme }));
+    tile.addEventListener("click", (event) => {
+      // A key press clicks at 0, 0: grow from the tile instead.
+      const keyboard = event.clientX === 0 && event.clientY === 0;
+      reveal(keyboard ? centerOf(tile) : { x: event.clientX, y: event.clientY });
+      send({ type: "set_theme", value: theme });
+    });
     return tile;
   });
   tiles.replaceChildren(...buttons);
@@ -106,6 +147,7 @@ export function appearancePage(root: HTMLElement, send: (command: AppearanceComm
     event.preventDefault();
     const next = buttons[(moves[event.key] + buttons.length) % buttons.length];
     next.focus();
+    reveal(centerOf(next));
     send({ type: "set_theme", value: next.dataset.theme as Theme });
   });
 

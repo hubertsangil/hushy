@@ -1,5 +1,6 @@
 import { total, type Filter } from "./curve";
 import { duration, glider } from "./glide";
+import { play, scrubber } from "./sound";
 import { voicePad, type PadCommand } from "./pad";
 
 /** Mirrors the engine's `Band`. */
@@ -218,7 +219,9 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
   }
 
   /** Moves a band to a place across the graph, and to a gain. */
+  const scrub = scrubber();
   function move(index: number, x: number, gain: number) {
+    scrub((x - LEFT) / (RIGHT - LEFT), 0.7);
     change(index, { frequency: hzAt(x), ...(hasGain(bands[index]) ? { gain_db: gain } : {}) });
   }
 
@@ -230,6 +233,7 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
   }
 
   function reset(index: number) {
+    play("reset");
     settle();
     if (pending) clearTimeout(pending.timer);
     // If the band is already at its default nothing arrives, so this lapses.
@@ -267,11 +271,13 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     const point = document.createElement("button");
     point.type = "button";
     point.className = "eq-point type-caption";
+    point.dataset.sound = "off";
     point.textContent = String(index + 1);
     point.addEventListener("focus", () => select(index));
     point.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       point.setPointerCapture(event.pointerId);
+      play("grab");
       settle();
       point.focus();
       select(index);
@@ -295,6 +301,7 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     point.addEventListener("wheel", (event) => {
       event.preventDefault();
       select(index);
+      play("step");
       scaleQ(index, -Math.sign(event.deltaY || event.deltaX), event.shiftKey);
     });
     point.addEventListener("keydown", (event) => {
@@ -339,7 +346,12 @@ export function equalizer(root: HTMLElement, send: (command: EqCommand) => void)
     let typed = parseFloat(input.value.replace(",", ".").replace("−", "-"));
     if (key === "frequency" && /k/i.test(input.value)) typed *= 1000;
     edit(null);
-    if (Number.isFinite(typed)) change(selected, { [key]: typed });
+    if (Number.isFinite(typed)) {
+      play("confirm");
+      change(selected, { [key]: typed });
+    } else {
+      play("deny");
+    }
   }
 
   for (const value of values) {

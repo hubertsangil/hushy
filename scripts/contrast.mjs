@@ -65,11 +65,37 @@ const LOOKS = [
   ["light, high contrast", { "data-theme": "light", "data-contrast": "more" }],
 ];
 
+/** `base` moved `percent` of the way toward `toward`, as color-mix(in srgb) does. */
+function mix(base, toward, percent) {
+  const p = percent / 100;
+  const channel = (i) => Math.round(parseInt(base.slice(i, i + 2), 16) * (1 - p) + parseInt(toward.slice(i, i + 2), 16) * p);
+  return "#" + [1, 3, 5].map((i) => channel(i).toString(16).padStart(2, "0")).join("");
+}
+
 const all = process.argv.includes("--all");
 let failed = 0;
 for (const [name, attributes] of LOOKS) {
   const vars = variables(attributes);
   const checks = [...CHECKS];
+  // Hover and press move a control's fill toward its text (ui/app.css), so the
+  // text must still pass on the moved fill: text on raised and surface fills,
+  // and action text on the inverted fill.
+  for (const state of ["--state-hover", "--state-press"]) {
+    const percent = parseFloat(vars[state]);
+    const hex = (n) => color(vars, n);
+    const moved = (bg, toward) => mix(hex(bg), hex(toward), percent);
+    const pairs = [];
+    for (const bg of ["--bg-raised", "--bg-surface"])
+      for (const text of ["--text-primary", "--text-secondary"])
+        pairs.push([`${text} on ${bg} ${state.slice(2)}`, hex(text), moved(bg, "--text-primary")]);
+    pairs.push([`--action-text on --action-bg ${state.slice(2)}`, hex("--action-text"), moved("--action-bg", "--action-text")]);
+    for (const [label, fore, back] of pairs) {
+      const value = ratio(fore, back);
+      const bad = value < 4.5;
+      if (bad) failed++;
+      if (all || bad) console.log(`  ${label}: ${value.toFixed(2)}:1 ${bad ? `FAILS, needs 4.5:1 (${name})` : "ok"}`);
+    }
+  }
   // The outlines high contrast adds to controls, on every background.
   if (attributes["data-contrast"]) checks.push(...BACKGROUNDS.map((bg) => ["--border-strong", bg, 3]));
   if (all) console.log(name);

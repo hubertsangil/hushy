@@ -46,7 +46,7 @@
         <div id="gain"></div>
         <div id="output-meter"></div>
         <section class="hero">
-          <button type="button" id="mesh" class="mesh" aria-label="Noise cancellation" aria-pressed="false">
+          <button type="button" id="mesh" class="mesh" data-sound="power" aria-label="Noise cancellation" aria-pressed="false">
             <svg class="dots" viewBox="0 0 256 256" aria-hidden="true">
               <g class="ring"><circle cx="128.0" cy="128.0" r="16.0"/></g>
               <g class="ring"><circle cx="94.0" cy="128.0" r="12.94"/><circle cx="111.0" cy="157.44" r="12.94"/><circle cx="111.0" cy="98.56" r="12.94"/><circle cx="145.0" cy="157.44" r="12.94"/><circle cx="145.0" cy="98.56" r="12.94"/><circle cx="162.0" cy="128.0" r="12.94"/></g>
@@ -86,7 +86,7 @@
       </main>
       <main id="advanced" hidden>
         <div class="top-bar">
-          <button type="button" id="noise-button" class="button type-label" aria-pressed="false">
+          <button type="button" id="noise-button" class="button type-label" data-sound="power" aria-pressed="false">
             <svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="26.0" cy="128.0" r="6.82"/><circle cx="43.0" cy="157.44" r="7.9"/><circle cx="60.0" cy="186.89" r="7.9"/><circle cx="77.0" cy="216.33" r="6.82"/><circle cx="43.0" cy="98.56" r="7.9"/><circle cx="60.0" cy="128.0" r="9.88"/><circle cx="77.0" cy="157.44" r="10.7"/><circle cx="94.0" cy="186.89" r="9.88"/><circle cx="111.0" cy="216.33" r="7.9"/><circle cx="60.0" cy="69.11" r="7.9"/><circle cx="77.0" cy="98.56" r="10.7"/><circle cx="94.0" cy="128.0" r="12.94"/><circle cx="111.0" cy="157.44" r="12.94"/><circle cx="128.0" cy="186.89" r="10.7"/><circle cx="145.0" cy="216.33" r="7.9"/><circle cx="77.0" cy="39.67" r="6.82"/><circle cx="94.0" cy="69.11" r="9.88"/><circle cx="111.0" cy="98.56" r="12.94"/><circle cx="128.0" cy="128.0" r="16.0"/><circle cx="145.0" cy="157.44" r="12.94"/><circle cx="162.0" cy="186.89" r="9.88"/><circle cx="179.0" cy="216.33" r="6.82"/><circle cx="111.0" cy="39.67" r="7.9"/><circle cx="128.0" cy="69.11" r="10.7"/><circle cx="145.0" cy="98.56" r="12.94"/><circle cx="162.0" cy="128.0" r="12.94"/><circle cx="179.0" cy="157.44" r="10.7"/><circle cx="196.0" cy="186.89" r="7.9"/><circle cx="145.0" cy="39.67" r="7.9"/><circle cx="162.0" cy="69.11" r="9.88"/><circle cx="179.0" cy="98.56" r="10.7"/><circle cx="196.0" cy="128.0" r="9.88"/><circle cx="213.0" cy="157.44" r="7.9"/><circle cx="179.0" cy="39.67" r="6.82"/><circle cx="196.0" cy="69.11" r="7.9"/><circle cx="213.0" cy="98.56" r="7.9"/><circle cx="230.0" cy="128.0" r="6.82"/></svg>
             <span></span>
           </button>
@@ -171,7 +171,7 @@
           </section>
           <p class="footnote type-caption">VB-CABLE is donationware by VB-Audio (www.vb-cable.com). On macOS, this step uses BlackHole.</p>
         </section>
-        <section id="step-ready" class="setup-step ready" aria-labelledby="ready-heading" hidden>
+        <section id="step-ready" class="setup-step ready" data-sound-show="done" aria-labelledby="ready-heading" hidden>
           <div id="ready-mesh" class="ready-mesh" aria-hidden="true"></div>
           <h1 id="ready-heading" class="type-headline">You are ready</h1>
           <p id="ready-sentence" class="type-body"></p>

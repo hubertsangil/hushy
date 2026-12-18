@@ -94,8 +94,7 @@ button {
   color: var(--text-secondary);
 }
 
-.icon-button:hover {
-  background: var(--bg-surface);
+.icon-button:hover:not(:disabled) {
   color: var(--text-primary);
 }
 
@@ -930,6 +929,8 @@ main {
 
 .fader-track {
   position: absolute;
+  /* Above the 0 dB line, which runs behind the thumb. */
+  z-index: 1;
   top: 24px;
   left: 30px;
   width: 4px;
@@ -976,9 +977,16 @@ main {
   background: var(--action-text);
 }
 
+/* While the pointer is using it, the track shows no focus ring; the keyboard still gets one. */
+.fader-track.pointing:focus-visible {
+  outline: none;
+}
+
 .fader-tick {
   position: absolute;
-  top: calc(24px + (1 - var(--at)) * var(--track));
+  z-index: 0;
+  /* The 1 px line is centered on the thumb's center (the thumb is 14 px, so 7 from each edge). */
+  top: calc(24px + (1 - var(--at)) * var(--track) - 0.5px);
   left: 20px;
   width: 24px;
   height: 1px;
@@ -2176,16 +2184,187 @@ main {
 
 /* Press feedback: controls answer a press as the mesh does (97%, 120-160 ms).
    The large rows and tiles move less, so they read as pressed, not shrunk. */
-:is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
-  transition: transform 160ms var(--ease-out);
+:is(
+    .button,
+    .small-button,
+    .dropdown-button,
+    .icon-button,
+    .theme-tile,
+    .mic-row,
+    .keycap,
+    .play-button,
+    .noise-card,
+    .popup-preset,
+    .popup-footer button,
+    .field,
+    .pad-field,
+    .preset-row,
+    .eq-kinds button
+  ) {
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 160ms var(--ease-out);
 }
 
-:is(.button, .small-button, .dropdown-button, .icon-button):active:not(:disabled) {
+:is(.button, .small-button, .dropdown-button, .icon-button, .keycap, .play-button, .popup-footer button):active:not(
+    :disabled
+  ) {
   transform: scale(0.97);
 }
 
-:is(.theme-tile, .mic-row):active {
+:is(.theme-tile, .mic-row, .noise-card, .popup-preset):active {
   transform: scale(0.98);
+}
+
+/* Hover and press: a control's own fill moves toward its own text color, so one
+   rule serves raised, surface, inverted and see-through controls in both themes.
+   Hover fades in; a press shows at once. A fill that means "selected" or "on"
+   keeps its meaning, since only its lightness moves. Fields answer hover only: a
+   click in one types. Disabled controls do not answer. */
+@media (hover: hover) {
+  :is(
+      .button:not(.primary),
+      .dropdown-button,
+      .keycap:not(.recording),
+      .theme-tile,
+      .mic-row[aria-checked="true"],
+      .noise-card:not(.on),
+      .popup-preset[aria-current="true"],
+      .preset-row[aria-current="true"],
+      .small-button,
+      .field,
+      .pad-field,
+      .toggle:not([aria-checked="true"])
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-hover));
+  }
+
+  :is(
+      .mic-row:not([aria-checked="true"]),
+      .dialog-buttons .button:not(.primary),
+      .preset-row[aria-current="true"] .small-button
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-hover));
+  }
+
+  :is(.button.primary, .play-button, .noise-card.on, .toggle[aria-checked="true"]):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-hover));
+  }
+
+  :is(
+      .icon-button,
+      .preset-row:not([aria-current="true"]),
+      .popup-preset:not([aria-current="true"]),
+      .popup-footer button,
+      .eq-kinds button:not([aria-pressed="true"])
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, transparent, var(--text-primary) var(--state-hover));
+  }
+
+  :is(.popup-footer button:hover, .eq-kinds button:hover, .text-action:hover) {
+    color: var(--text-primary);
+  }
+
+  :is(.segmented, .eq-views) button:not([aria-pressed="true"]):hover {
+    color: var(--text-primary);
+  }
+}
+
+:is(
+    .button:not(.primary),
+    .dropdown-button,
+    .keycap:not(.recording),
+    .theme-tile,
+    .mic-row[aria-checked="true"],
+    .noise-card:not(.on),
+    .small-button,
+    .toggle:not([aria-checked="true"])
+  ):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(
+    .mic-row:not([aria-checked="true"]),
+    .dialog-buttons .button:not(.primary),
+    .preset-row[aria-current="true"] .small-button
+  ):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(.button.primary, .play-button, .noise-card.on, .toggle[aria-checked="true"]):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+:is(.icon-button, .popup-preset:not([aria-current="true"]), .popup-footer button, .eq-kinds button:not([aria-pressed="true"])):active:not(
+    :disabled
+  ) {
+  background-color: color-mix(in srgb, transparent, var(--text-primary) var(--state-press));
+  transition-duration: 0ms, 0ms, 160ms;
+}
+
+/* Switchers: the option under a press dims and sinks, ahead of the pill. */
+:is(.segmented, .eq-views) button:active {
+  color: var(--text-secondary);
+  transform: scale(0.97);
+}
+
+:is(.segmented, .eq-views) button {
+  transition:
+    color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.menu li:active {
+  background: color-mix(in srgb, var(--bg-surface), var(--text-primary) var(--state-hover));
+}
+
+/* Things that are dragged grow under the pointer, and a little more when held. */
+.fader-thumb {
+  transition: transform 160ms var(--ease-out);
+}
+
+.fader-track {
+  cursor: grab;
+}
+
+.fader-track:active {
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .fader-track:hover .fader-thumb,
+  .fader-track:focus-visible .fader-thumb {
+    transform: scale(1.08);
+  }
+
+  .eq-point:hover {
+    transform: scale(1.06);
+  }
+
+  .pad-thumb:not(.dragging):hover {
+    transform: scale(1.08);
+  }
+
+  .fader-value:hover {
+    color: var(--text-primary);
+    cursor: text;
+  }
+}
+
+.fader-track:active .fader-thumb {
+  transform: scale(1.15);
+}
+
+.eq-point {
+  cursor: grab;
+}
+
+.eq-point:active {
+  cursor: grabbing;
 }
 
 /* High contrast: brighter secondary text (tokens.css), and an outline on every
@@ -2233,9 +2412,33 @@ main {
 }
 
 :root[data-motion="reduce"]
-  :is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
+  :is(
+    .button,
+    .small-button,
+    .dropdown-button,
+    .icon-button,
+    .theme-tile,
+    .mic-row,
+    .keycap,
+    .play-button,
+    .noise-card,
+    .popup-preset,
+    .popup-footer button,
+    .field,
+    .pad-field,
+    .preset-row,
+    .eq-kinds button
+  ),
+:root[data-motion="reduce"] :is(.segmented, .eq-views) button {
   transform: none;
-  transition: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+:root[data-motion="reduce"] :is(.fader-thumb, .fader-track:hover .fader-thumb, .fader-track:active .fader-thumb),
+:root[data-motion="reduce"] :is(.eq-point:hover, .eq-point:hover:active, .pad-thumb:not(.dragging):hover) {
+  transform: none;
 }
 
 :root[data-motion="reduce"] :is(.pad-thumb, .eq-point) {
