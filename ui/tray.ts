@@ -138,8 +138,11 @@ void popup.listen<State>("state", (event) => {
   if (!sending) render(event.payload);
 });
 
-void invoke<State>("state").then(async (state) => {
-  render(state);
-  await document.fonts.ready;
-  await invoke("popup_ready");
-});
+// Show the popup however the first draw goes: a font that never reports ready, or
+// an error while drawing, must not leave a window that stays hidden.
+const settle = new Promise<void>((resolve) => setTimeout(resolve, 600));
+void invoke<State>("state")
+  .then(render)
+  .catch((error) => console.error(error))
+  .then(() => Promise.race([document.fonts.ready, settle]))
+  .then(() => invoke("popup_ready"));
