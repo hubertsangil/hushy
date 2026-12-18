@@ -74,6 +74,12 @@ Choices so far:
 - The muted and bypass sentences read "Apps hear silence. Press Ctrl+Alt+M to unmute" and "… Press Ctrl+Alt+B to return", or "Click Muted" / "Click Bypassed" while that hotkey is not available.
 - Mute fades over 5 ms and is remembered across restarts, so a muted user never goes live by starting Hushy. Bypass starts off.
 - A level bar rises at once and falls 30 dB a second; "Clipping" stays 2 s after the last clipped sample. The mesh dots run from 45% opacity at -60 dB to full at -18 dB.
+- Pressing a button, small button, dropdown, icon button scales it to 97% (theme tiles and microphone rows 98%) in 160 ms on `--ease-out`; disabled controls and Reduce motion do not move.
+- A switch's thumb slides in 200 ms on `--ease-out` and its colours fade in 150 ms; while pressed the thumb stretches 20% toward the side it will move to. Reduce motion keeps only the fade.
+- Two-option switchers have one pill that slides to the pressed option in 200 ms on `--ease-out`; the labels' colour fades in 150 ms. Reduce motion moves the pill at once.
+- A dropdown's menu grows from its button (97% and 4 px, fading in) in 150 ms on `--ease-out`; it closes at once. Reduce motion fades only.
+- The delete dialog fades in from 96% in 200 ms on `--ease-out` with its backdrop, and leaves in 150 ms. Reduce motion fades only.
+- 'You are ready' plays the turn-on ripple once (300 ms, rings 0/40/70/90 ms, outer ring overshoots to 103%); a newly reached step mark fills from the left in 250 ms. Reduce motion fades the mesh in over 200 ms and fills marks at once.
 - A microphone that clips by itself reads "! Your microphone is too loud. Lower its level in your sound settings"; clipping added by gain reads "! Your voice is too loud. Lower the gain".
 - The gain fader's default (double-click) is 0 dB and noise strength starts at 100%; the first preset sets the gain to +6 dB. While a processor is off its fader is dimmed and reads "Off".
 - Advanced view: the six strips (Input gain, Noise, Gate, Compressor, Limiter, Output) fill the bottom, under the EQ panel. It has no headline, so a line over the EQ graph says only what needs attention.

@@ -439,6 +439,18 @@ main {
   background: var(--text-primary);
 }
 
+/* The mark just reached fills from the left. */
+.marks span.arrived {
+  transform-origin: left center;
+  animation: mark-fill 250ms var(--ease-out) both;
+}
+
+@keyframes mark-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 .mic-rows {
   display: flex;
   flex-direction: column;
@@ -560,6 +572,44 @@ main {
   fill: var(--text-primary);
 }
 
+/* Shown once at the end of setup: the rings light from the center out, as the
+   hero mesh does when it turns on. It does not loop. */
+.ready-mesh .ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: ready-ring 300ms var(--ease-out) both;
+}
+
+.ready-mesh .ring:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.ready-mesh .ring:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.ready-mesh .ring:nth-child(4) {
+  animation-name: ready-ring-outer;
+  animation-delay: 90ms;
+}
+
+@keyframes ready-ring {
+  from {
+    opacity: 0.2;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes ready-ring-outer {
+  from {
+    opacity: 0.2;
+    transform: scale(0.9);
+  }
+  70% {
+    transform: scale(1.03);
+  }
+}
+
 .ready .cable-name {
   display: grid;
   place-items: center;
@@ -650,7 +700,8 @@ main {
 }
 
 .segmented.clip-versions {
-  position: static;
+  position: relative; /* anchors its pill; left: auto keeps it in place */
+  left: auto;
   width: 248px;
   height: var(--size-control-md);
   margin-top: var(--space-5);
@@ -723,16 +774,40 @@ main {
   transform: translateX(-50%);
 }
 
+/* Two options with one pill under them, which slides to the pressed one. */
 .segmented button {
+  position: relative;
+  z-index: 1;
   flex: 1;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
+  transition: color 150ms ease;
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--action-bg);
   color: var(--action-text);
+}
+
+:is(.segmented, .eq-views)::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 6px;
+  background: var(--action-bg);
+  transition: transform 200ms var(--ease-out);
+}
+
+:is(.segmented, .eq-views):has(> button:nth-child(2)[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+
+/* No pill until one option is pressed (the Voice view sets it after it draws). */
+:is(.segmented, .eq-views):not(:has(> button[aria-pressed="true"]))::before {
+  opacity: 0;
 }
 
 .fader-track {
@@ -844,6 +919,14 @@ main {
   top: calc(100% + var(--space-1));
   bottom: auto;
   z-index: 1;
+  transform-origin: top left;
+}
+
+/* Opens downward, so it grows down from its button. */
+@starting-style {
+  .top-bar .menu {
+    transform: translateY(-4px) scale(0.97);
+  }
 }
 
 .eq-area {
@@ -910,6 +993,7 @@ main {
 }
 
 .eq-views {
+  position: relative;
   display: flex;
   height: 28px;
   margin-left: var(--space-3);
@@ -919,14 +1003,16 @@ main {
 }
 
 .eq-views button {
+  position: relative;
+  z-index: 1;
   width: 82px;
   border-radius: 6px;
   color: var(--text-secondary);
   text-align: center;
+  transition: color 150ms ease;
 }
 
 .eq-views button[aria-pressed="true"] {
-  background: var(--action-bg);
   color: var(--action-text);
 }
 
@@ -1317,6 +1403,7 @@ main {
 #send-to .menu {
   right: 0;
   left: auto;
+  transform-origin: bottom right;
 }
 
 .toggle {
@@ -1325,8 +1412,10 @@ main {
   height: 20px;
   border-radius: var(--radius-full);
   background: var(--bg-raised);
+  transition: background-color 150ms ease;
 }
 
+/* The thumb slides across, and while pressed stretches toward where it will go. */
 .toggle::after {
   content: "";
   position: absolute;
@@ -1336,6 +1425,14 @@ main {
   height: 14px;
   border-radius: var(--radius-full);
   background: var(--text-secondary);
+  transform-origin: left center;
+  transition:
+    transform 200ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.toggle:active::after {
+  transform: scaleX(1.2);
 }
 
 .toggle[aria-checked="true"] {
@@ -1343,8 +1440,13 @@ main {
 }
 
 .toggle[aria-checked="true"]::after {
-  left: 19px;
   background: var(--action-text);
+  transform: translateX(16px);
+  transform-origin: right center;
+}
+
+.toggle[aria-checked="true"]:active::after {
+  transform: translateX(16px) scaleX(1.2);
 }
 
 .switches {
@@ -1412,6 +1514,22 @@ main {
   padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--bg-raised);
+}
+
+/* Grows from its button: the bottom bar's menus from the bottom left. Closing
+   stays instant. */
+.menu {
+  transform-origin: bottom left;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+@starting-style {
+  .menu {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
 }
 
 .menu-heading {
@@ -1679,6 +1797,16 @@ main {
   z-index: 1;
 }
 
+.settings .dropdown .menu {
+  transform-origin: top left;
+}
+
+@starting-style {
+  .settings .dropdown .menu {
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
 /* Asks before something that cannot be undone. */
 .dialog {
   width: 360px;
@@ -1694,6 +1822,49 @@ main {
   border-radius: var(--radius-lg);
   background: var(--bg-canvas);
   opacity: 0.7;
+}
+
+/* Fades in from 96%, centred, and leaves faster than it came. */
+.dialog {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+
+.dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: 200ms;
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 150ms var(--ease-out),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 0.7;
+  transition-duration: 200ms;
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .dialog p {
@@ -1847,6 +2018,20 @@ main {
   padding: 17px 20px 23px;
 }
 
+/* Press feedback: controls answer a press as the mesh does (97%, 120-160 ms).
+   The large rows and tiles move less, so they read as pressed, not shrunk. */
+:is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
+  transition: transform 160ms var(--ease-out);
+}
+
+:is(.button, .small-button, .dropdown-button, .icon-button):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:is(.theme-tile, .mic-row):active {
+  transform: scale(0.98);
+}
+
 /* High contrast: brighter secondary text (tokens.css), and an outline on every
    control whose fill alone tells it from what is around it. The outline is
    the one border that does not mean selected. It is drawn inside the control,
@@ -1878,4 +2063,61 @@ main {
    voice. The meters still show the level. */
 :root[data-motion="reduce"] .mesh.lit svg {
   opacity: 1;
+}
+
+:root[data-motion="reduce"]
+  :is(.button, .small-button, .dropdown-button, .icon-button, .theme-tile, .mic-row) {
+  transform: none;
+  transition: none;
+}
+
+:root[data-motion="reduce"] .toggle::after {
+  transition: background-color 150ms ease;
+}
+
+:root[data-motion="reduce"] .toggle:active::after {
+  transform: none;
+}
+
+:root[data-motion="reduce"] .toggle[aria-checked="true"]:active::after {
+  transform: translateX(16px);
+}
+
+:root[data-motion="reduce"] :is(.segmented, .eq-views)::before {
+  transition: none;
+}
+
+:root[data-motion="reduce"] .menu {
+  transition: opacity 150ms ease;
+}
+
+@starting-style {
+  :root[data-motion="reduce"] .menu {
+    transform: none;
+  }
+}
+
+:root[data-motion="reduce"] .dialog,
+:root[data-motion="reduce"] .dialog[open] {
+  transform: none;
+}
+
+@starting-style {
+  :root[data-motion="reduce"] .dialog[open] {
+    transform: none;
+  }
+}
+
+:root[data-motion="reduce"] .ready-mesh .ring {
+  animation: ready-fade 200ms ease both;
+}
+
+:root[data-motion="reduce"] .marks span.arrived {
+  animation: none;
+}
+
+@keyframes ready-fade {
+  from {
+    opacity: 0;
+  }
 }
