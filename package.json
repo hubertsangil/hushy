@@ -8,17 +8,20 @@
     "contrast": "node scripts/contrast.mjs --all",
     "licenses": "node scripts/licenses.mjs",
     "sounds": "node scripts/openverse.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "site:dev": "node scripts/site-assets.mjs && vite --config site/vite.config.ts",
+    "site:build": "node scripts/site-assets.mjs && tsc --noEmit -p site && vite build --config site/vite.config.ts",
+    "site:lotties": "node brand/motion/site/build-site-lotties.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hubertsangil/hushy.git"
+    "url": "git+https://github.com/hushy-app/hushy.git"
   },
   "type": "module",
   "bugs": {
-    "url": "https://github.com/hubertsangil/hushy/issues"
+    "url": "https://github.com/hushy-app/hushy/issues"
   },
-  "homepage": "https://github.com/hubertsangil/hushy#readme",
+  "homepage": "https://github.com/hushy-app/hushy#readme",
   "private": true,
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

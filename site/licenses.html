@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Licences · Hushy</title>
+    <meta name="description" content="The licences of Hushy and of the software it uses." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      try {
+        var d = document.documentElement;
+        var t = localStorage.getItem("hushy.theme");
+        d.dataset.theme = (t === "light" || t === "dark") && t || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) d.dataset.motion = "reduce";
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="legal">
+    <!--@nav-->
+    <main class="doc">
+      <header class="doc-head">
+        <h1 class="type-hero-sm">Licences</h1>
+        <p class="caption">Effective 19 December 2026</p>
+      </header>
+      <div class="doc-body">
+        <section>
+          <h2 class="type-title">Hushy</h2>
+          <p>Hushy is released under the <a href="https://github.com/hushy-app/hushy/blob/main/LICENSE" rel="noopener">MIT licence</a>.</p>
+        </section>
+        <section>
+          <h2 class="type-title">What Hushy uses</h2>
+          <p>          <ul>
+            <li><a href="https://github.com/xiph/rnnoise" rel="noopener">RNNoise</a> by Jean-Marc Valin and Xiph.Org, through <a href="https://github.com/jneem/nnnoiseless" rel="noopener">nnnoiseless</a>. Noise cancelling.</li>
+            <li><a href="https://tauri.app/" rel="noopener">Tauri</a>. The app shell.</li>
+            <li><a href="https://github.com/vercel/geist-font" rel="noopener">Geist</a> by Vercel. The typeface, under the SIL Open Font Licence 1.1. This website uses it too.</li>
+            <li><a href="https://github.com/airbnb/lottie-web" rel="noopener">lottie-web</a> by Airbnb (MIT). It plays the animations on this website.</li>
+            <li><a href="https://lucide.dev/" rel="noopener">Lucide</a> (ISC). The line icons.</li>
+            <li>The demo clip is made from three <a href="https://freesound.org/" rel="noopener">Freesound</a> recordings, released under CC0 1.0: a <a href="https://freesound.org/s/817647/" rel="noopener">voice</a> by Sadiquecat, <a href="https://freesound.org/s/862604/" rel="noopener">typing</a> by BeaconStudio and a <a href="https://freesound.org/s/573692/" rel="noopener">desk fan</a> by MWsfx.</li>
+          </ul>
+</p>
+        </section>
+        <section>
+          <h2 class="type-title">Virtual cables</h2>
+          <p>          <ul>
+            <li><a href="https://vb-audio.com/Cable/" rel="noopener">VB-CABLE</a> by VB-Audio, on Windows. Donationware.</li>
+            <li><a href="https://github.com/ExistentialAudio/BlackHole" rel="noopener">BlackHole</a> by Existential Audio, on macOS. GPL-3.0. You install it yourself.</li>
+          </ul>
+</p>
+        </section>
+        <section>
+          <h2 class="type-title">Full lists</h2>
+          <p><a href="https://github.com/hushy-app/hushy/blob/main/THIRD_PARTY.md" rel="noopener">THIRD_PARTY.md</a> and <a href="https://github.com/hushy-app/hushy/blob/main/THIRD_PARTY_LICENSES.md" rel="noopener">THIRD_PARTY_LICENSES.md</a> list all the software that Hushy uses and its licences.</p>
+        </section>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

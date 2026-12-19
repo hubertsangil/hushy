@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": ["vite/client"] },
+  "include": ["src", "../ui/mesh.ts", "../ui/sound.ts", "../ui/glide.ts"]
+}

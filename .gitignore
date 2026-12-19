@@ -12,3 +12,11 @@
 /docs/agents
 /plans
 /PRD.md
+
+/dist-site
+/site/public/sounds
+/site/public/favicon.*
+/site/public/apple-touch-icon.png
+/site/public/social-preview.png
+/site/public/app-simple.png
+/worker/.wrangler

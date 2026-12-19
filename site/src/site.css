@@ -1,0 +1,1246 @@
+/* The Hushy website. Every color, size and radius comes from ui/tokens.css; the layout is drawn in the
+   Penpot file "Hushy - Desktop App", page "Website". */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A spring that overshoots and wobbles back: things stretch past their size, then settle. */
+  --spring: linear(0, 0.18 2.4%, 0.55 5.6%, 0.96 9.2%, 1.2 12.4%, 1.28 14.6%, 1.22 17.2%, 1.07 21%, 0.94 25%, 0.89 28.5%, 0.92 32%, 0.99 37%, 1.04 42%, 1.04 47%, 1.01 54%, 0.99 62%, 1.003 75%, 1);
+  --spring-soft: linear(0, 0.3 4%, 0.8 9%, 1.1 14%, 1.14 18%, 1.05 24%, 0.98 31%, 0.97 38%, 1.005 50%, 1.002 65%, 1);
+  --nav: 72px;
+  --panels: 5;
+  --p: 0;
+  --s: 1;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-body);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--nav);
+}
+
+body {
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* ---------- Controls ---------- */
+
+.pill,
+.icon-btn {
+  --fill: var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--size-control-md);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    transform 520ms var(--spring);
+}
+
+.pill {
+  padding: 0 var(--space-4);
+}
+
+/* The calls to act and the demo's controls: 64 high, so they read and press at a distance. */
+.pill.xl,
+.icon-btn.xl {
+  height: 64px;
+  font-size: var(--font-size-title);
+}
+
+.pill.xl {
+  padding: 0 var(--space-6);
+}
+
+.icon-btn.xl {
+  width: 64px;
+}
+
+.icon-btn.xl svg {
+  width: 24px;
+  height: 24px;
+}
+
+.pill.primary {
+  --fill: var(--action-bg);
+  border-color: transparent;
+  color: var(--action-text);
+}
+
+.icon-btn {
+  width: var(--size-control-md);
+}
+
+.pill svg,
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The fill moves toward the text color, as the app's controls do. */
+@media (hover: hover) {
+  .pill:hover,
+  .icon-btn:hover {
+    background: color-mix(in srgb, var(--fill), var(--text-primary) var(--state-hover));
+  }
+
+  .pill.primary:hover {
+    background: color-mix(in srgb, var(--fill), var(--action-text) var(--state-hover));
+  }
+}
+
+/* Pressed, a control squashes wide and flat; let go, it springs back past its size. */
+.pill:active,
+.icon-btn:active {
+  background: color-mix(in srgb, var(--fill), var(--text-primary) var(--state-press));
+  transform: scale(1.04, 0.88);
+  transition:
+    background-color 0s,
+    transform 90ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .pill:hover,
+  .icon-btn:hover {
+    transform: scale(1.04);
+  }
+}
+
+.pill.primary:active {
+  background: color-mix(in srgb, var(--fill), var(--action-text) var(--state-press));
+}
+
+#sound-toggle[aria-pressed="true"] .when-off,
+#sound-toggle[aria-pressed="false"] .when-on,
+#demo-mute[aria-pressed="true"] .when-on,
+#demo-mute[aria-pressed="false"] .when-off,
+[data-theme="dark"] .when-light,
+[data-theme="light"] .when-dark {
+  display: none;
+}
+
+/* ---------- Navigation ---------- */
+
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--nav);
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-canvas);
+}
+
+.nav-start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7); /* the count stands clear of the wordmark */
+  justify-self: start;
+}
+
+.brand {
+  color: var(--text-primary);
+}
+
+.logo {
+  height: 28px;
+  width: auto;
+}
+
+/* Every interaction with the page, by all visitors (counter.ts). */
+.tally {
+  display: flex;
+  line-height: 20px;
+  gap: 0.35em;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.tally[hidden] {
+  display: none;
+}
+
+.tally .odometer {
+  color: var(--text-primary);
+}
+
+/* Digit wheels: each one shows a single digit and rolls its strip of digits behind it (odometer.ts). */
+.odometer {
+  display: inline-flex;
+  vertical-align: bottom;
+}
+
+.wheel {
+  height: 20px; /* whole pixels, so that every digit rests on the same line */
+  overflow: hidden;
+}
+
+.strip,
+.strip span {
+  display: block;
+}
+
+.strip span {
+  height: 20px;
+}
+
+.nav-links {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+}
+
+.nav-links a {
+  display: flex;
+  align-items: center;
+  height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    transform 520ms var(--spring);
+}
+
+.nav-links a:active {
+  transform: scale(0.92, 0.85);
+  transition-duration: 120ms, 120ms, 90ms;
+}
+
+.nav-links a:hover,
+.nav-links a[aria-current="true"] {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.nav-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-self: end;
+}
+
+.nav-actions .pill {
+  gap: var(--space-2);
+}
+
+.nav-actions .pill:not(.primary) {
+  padding: 0 var(--space-3);
+}
+
+@media (max-width: 1239px) {
+  .nav-actions .pill:not(.primary) {
+    width: var(--size-control-md);
+    padding: 0;
+  }
+
+  .nav-actions .label,
+  .tally .long {
+    display: none;
+  }
+}
+
+/* A tablet held upright, and phones: no room for the count, and one Download instead of two. */
+@media (max-width: 959px) {
+  .tally,
+  .nav-links .nav-download {
+    display: none;
+  }
+
+  .nav {
+    column-gap: var(--space-2);
+  }
+
+  .nav-links a {
+    padding: 0 var(--space-2);
+  }
+}
+
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--meter-track);
+  display: none;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--meter-fill);
+  transform-origin: left;
+  transform: scaleX(var(--p));
+}
+
+/* ---------- Panels ---------- */
+
+.panel {
+  position: relative;
+  padding: calc(var(--nav) + var(--space-7)) var(--space-5) var(--space-7);
+}
+
+.panel-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-7);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+  container-type: inline-size;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.lede {
+  max-width: 1040px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-lede);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+}
+
+.caption {
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+
+.caption a {
+  text-underline-offset: 2px;
+}
+
+.lottie svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The files are drawn in white. Draw them in the text color of the theme. */
+.lottie [fill="rgb(255,255,255)"] {
+  fill: var(--text-primary);
+}
+
+.lottie [stroke="rgb(255,255,255)"] {
+  stroke: var(--text-primary);
+}
+
+/* Horizontal on a wide screen, when motion is welcome: a tall track whose pinned child slides sideways. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) {
+    scroll-padding-top: 0;
+
+    /* The row slides by transform, so the browser must not scroll to an anchor by its own layout. */
+    .track {
+      height: calc(100vh + (var(--panels) - 1) * 100vw);
+    }
+
+    .pin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: clip;
+    }
+
+    .rail {
+      display: flex;
+      width: calc(var(--panels) * 100vw);
+      height: 100%;
+      transform: translate3d(calc(var(--p) * (var(--panels) - 1) * -100vw), 0, 0);
+      will-change: transform;
+    }
+
+    .panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 100vw;
+      min-width: 0; /* overflow: clip, unlike hidden, does not lift the content's minimum width */
+      height: 100%;
+      padding: var(--nav) 0 0;
+      overflow: clip;
+    }
+
+    /* The drawn size, 1440 by 828, scaled to fit. */
+    .panel-inner {
+      flex: none;
+      width: 1680px;
+      max-width: none;
+      height: 828px;
+      margin: 0;
+      transform: scale(var(--s));
+    }
+
+    .intro {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--space-7);
+      padding: 0 var(--space-6);
+    }
+
+    .intro-copy {
+      flex: 0 0 400px;
+      max-width: none;
+    }
+
+    .app-frame {
+      flex: 1 1 0;
+      max-width: 1400px;
+      width: auto;
+      align-self: auto;
+    }
+
+    .download {
+      padding-bottom: var(--space-9);
+    }
+
+    .progress {
+      display: block;
+    }
+
+    #download .footer {
+      position: absolute;
+      inset: auto 0 0;
+    }
+  }
+}
+
+/* ---------- Intro ---------- */
+
+/* The slogan beside the window: the window is what the page is about, so it gets the room and the
+   copy stays small. The window is drawn in appwin.css. */
+.intro {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-7);
+  text-align: left;
+}
+
+.intro-copy {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 560px;
+}
+
+.app-frame {
+  align-self: center;
+  width: min(100%, 960px);
+}
+
+/* Side by side wherever there is room (and always on the drawn 1440 canvas, below). */
+@media (min-width: 1100px) {
+  .intro {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-8);
+    padding-inline: var(--space-7);
+  }
+
+  .intro-copy {
+    flex: 0 0 400px;
+    max-width: none;
+  }
+
+  .app-frame {
+    flex: 1 1 0;
+    max-width: 1400px;
+    width: auto;
+    align-self: auto;
+  }
+}
+
+.intro h1 {
+  margin-bottom: var(--space-4);
+  font-size: 64px;
+  letter-spacing: -4.48px;
+  line-height: 1.04;
+}
+
+.intro .lede {
+  margin-bottom: var(--space-6);
+  font-size: var(--font-size-title);
+  line-height: 1.4;
+}
+
+/* Side by side: two equal buttons across the column. */
+.actions {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  margin-bottom: var(--space-4);
+}
+
+.actions .pill {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-size: 15px;
+}
+
+/* The small print under the buttons is read, so it is sized to be. */
+.intro-copy .caption {
+  font-size: var(--font-size-title);
+}
+
+/* ---------- Features ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 448px));
+  gap: var(--space-5);
+  justify-content: center;
+  width: 100%;
+}
+
+.card {
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: left;
+  transition: transform 650ms var(--spring);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-8px) scale(1.025, 1.04);
+  }
+}
+
+.card:active {
+  transform: scale(0.98, 0.96);
+  transition-duration: 120ms;
+}
+
+/* The drawing sits inside the stage with room on every side, and is never cropped: it is fitted whole
+   (lotties.ts), and the file's own clip is lifted so a drawing that slides in from the edge still enters
+   from the edge of the stage. */
+.stage {
+  height: 224px;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  overflow: hidden;
+}
+
+.stage svg g[clip-path] {
+  clip-path: none;
+}
+
+.card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-3) var(--space-3);
+}
+
+.card-text p {
+  color: var(--text-secondary);
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+/* ---------- How it works ---------- */
+
+.how-stage {
+  position: relative;
+  width: min(1280px, 100%);
+  aspect-ratio: 1280 / 400;
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.how-stage .lottie {
+  position: absolute;
+  inset: 0;
+}
+
+.how-labels {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-labels li {
+  font-size: var(--font-size-title);
+  position: absolute;
+  top: 77.5%;
+  left: var(--x);
+  translate: -50% 0;
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  width: min(1280px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step > span:last-child {
+  color: var(--text-secondary);
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+.step strong {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  transition: color 150ms ease;
+}
+
+.step[aria-current="true"] strong,
+.step:hover strong {
+  color: var(--text-primary);
+}
+
+.step-bar {
+  display: block;
+  height: 2px;
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.step-bar i {
+  display: block;
+  height: 100%;
+  background: var(--meter-fill);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.step[data-done] .step-bar i {
+  transform: scaleX(1);
+}
+
+.step[aria-current="true"] .step-bar i {
+  animation: step-fill var(--step-ms, 2000ms) linear forwards;
+}
+
+@keyframes step-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- Demo ---------- */
+
+/* Two cards on one 24 px grid: listen on the left, shape the voice on the right. Inside a card, every
+   gap is 24 and every control is 64 high. */
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-5);
+  width: min(1280px, 100%);
+}
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+}
+
+.demo-controls {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.demo-controls .pill {
+  flex: 1;
+}
+
+.level {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.level i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--meter-fill);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.mesh {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 288px;
+  height: 288px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+  color: var(--text-disabled);
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    transform 650ms var(--spring);
+}
+
+.mesh.lit {
+  color: var(--text-primary);
+}
+
+.demo .mesh {
+  width: 272px;
+  height: 272px;
+}
+
+.mesh:active {
+  transform: scale(0.9, 0.86);
+  transition-duration: 150ms, 90ms;
+}
+
+.mesh svg {
+  grid-area: 1 / 1;
+  width: 85.7%;
+  height: 85.7%;
+  fill: currentColor;
+}
+
+.mesh .dots {
+  transition: transform 200ms var(--ease-out);
+}
+
+.mesh.muted .dots {
+  transform: scale(0.94);
+}
+
+.mesh .dots circle {
+  stroke: currentColor;
+  stroke-width: 0;
+  transition:
+    fill-opacity 200ms var(--ease-out),
+    stroke-width 200ms var(--ease-out);
+}
+
+.mesh.bypass .dots circle {
+  fill-opacity: 0;
+  stroke-width: 3;
+}
+
+/* The slash draws in from the bottom left while muted. */
+.mesh .slash {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 8;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0s 150ms;
+}
+
+.mesh .slash path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 150ms var(--ease-out);
+}
+
+.mesh.muted .slash {
+  opacity: 1;
+  transition: none;
+}
+
+.mesh.muted .slash path {
+  stroke-dashoffset: 0;
+  transition-duration: 200ms;
+}
+
+.slash .slash-halo {
+  stroke: var(--bg-surface);
+  stroke-width: 20;
+}
+
+/* ui/mesh.ts scales and fades each ring around the center of the mesh. */
+.mesh .ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 496 / 288;
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.pad.dragging {
+  cursor: grabbing;
+}
+
+.pad svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pad circle {
+  fill: var(--border-strong);
+  transition: r 450ms var(--spring);
+}
+
+.pad circle.near {
+  fill: var(--text-primary);
+}
+
+.pad-word {
+  position: absolute;
+  color: var(--text-secondary);
+  font-size: var(--font-size-subtitle);
+  pointer-events: none;
+}
+
+.pad-thumb {
+  position: absolute;
+  left: calc(var(--px, 50) * 1%);
+  top: calc(var(--py, 100) * 1%);
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: var(--radius-full);
+  background: var(--action-bg);
+  pointer-events: none;
+  transition:
+    left 600ms var(--spring),
+    top 600ms var(--spring),
+    scale 400ms var(--spring);
+}
+
+.pad.dragging .pad-thumb {
+  scale: 1.3;
+}
+
+.pad.dragging .pad-thumb {
+  transition: none;
+}
+
+.spots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.spots .pill {
+  padding: 0;
+}
+
+/* No outlines: the pills sit raised on the card, and the one chosen turns to the action color. */
+.spots .pill {
+  --fill: var(--bg-raised);
+}
+
+.spots .pill[aria-pressed="true"] {
+  --fill: var(--action-bg);
+  color: var(--action-text);
+}
+
+/* ---------- Download ---------- */
+
+/* The two buttons are the section: no cards around them, and nothing near them as large. */
+.downloads {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+.download-option {
+  display: flex;
+  flex: 0 1 620px;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.download-option p {
+  max-width: 440px;
+  text-wrap: balance;
+  color: var(--text-secondary);
+  font-size: var(--font-size-title);
+  line-height: 1.35;
+}
+
+.download > .caption {
+  font-size: var(--font-size-subtitle);
+}
+
+.pill.cta {
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  height: 168px;
+  padding: 0 var(--space-5);
+}
+
+.cta-title {
+  font-size: var(--font-size-display);
+  letter-spacing: var(--font-tracking-display);
+}
+
+.cta-detail {
+  font-size: var(--font-size-title);
+  opacity: 0.7;
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 72px;
+  padding: var(--space-4) var(--space-9);
+  color: var(--text-secondary);
+}
+
+.footer small {
+  font-size: var(--font-size-caption);
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.footer a {
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: var(--text-primary);
+}
+
+/* ---------- Legal pages ---------- */
+
+.doc {
+  max-width: 728px;
+  margin: 0 auto;
+  padding: calc(var(--nav) + var(--space-8)) var(--space-5) var(--space-9);
+}
+
+.doc-head {
+  margin-bottom: var(--space-7);
+  text-align: center;
+}
+
+.doc-head .caption {
+  margin-top: var(--space-3);
+  font-size: var(--font-size-body);
+}
+
+.doc-body section + section {
+  margin-top: var(--space-6);
+}
+
+.doc-body h2 {
+  margin-bottom: var(--space-2);
+}
+
+.doc-body p,
+.doc-body li {
+  color: var(--text-secondary);
+  font-size: var(--font-size-subtitle);
+  line-height: 1.5;
+}
+
+.doc-body ul {
+  padding-left: var(--space-5);
+}
+
+.doc-body li + li {
+  margin-top: var(--space-2);
+}
+
+.doc-body a {
+  color: var(--text-primary);
+  text-underline-offset: 2px;
+}
+
+.doc-body code {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.9em;
+  color: var(--text-primary);
+}
+
+.doc-body strong {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+body.legal .footer {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* ---------- Narrow ---------- */
+
+@container (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 384px));
+  }
+
+  .downloads {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .download-option {
+    flex: none;
+    width: min(620px, 100%);
+  }
+
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .how-labels {
+    font-size: var(--font-size-caption);
+  }
+
+  .spots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .nav {
+    grid-template-columns: 1fr auto;
+    padding: var(--space-4);
+  }
+
+  .nav-links,
+  .nav-actions .pill:not(.primary):not(#theme-toggle) {
+    display: none;
+  }
+
+  .panel {
+    padding-inline: var(--space-4);
+  }
+
+  .type-hero {
+    font-size: 56px;
+    letter-spacing: -3.92px;
+  }
+
+  .type-hero-sm {
+    font-size: 44px;
+    letter-spacing: -3.08px;
+  }
+
+  .lede {
+    font-size: 20px;
+  }
+
+  .intro h1 {
+    font-size: 44px;
+    letter-spacing: -3.08px;
+  }
+
+  .demo-card {
+    padding: var(--space-4);
+  }
+
+  .demo .mesh {
+    width: 200px;
+    height: 200px;
+  }
+
+  .pill.xl {
+    padding: 0 var(--space-4);
+  }
+
+  .pill.cta {
+    height: 120px;
+  }
+
+  .cta-title {
+    font-size: var(--font-size-headline);
+    letter-spacing: var(--font-tracking-headline);
+  }
+
+  .footer {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* A theme change is one view transition: theme.ts grows the new theme in a circle from the button. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ---------- Reveal ---------- */
+
+/* Items spring up from below, stretched tall, and squash a little as they land. */
+html.reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(72px) scale(0.9, 1.12);
+  transform-origin: 50% 100%;
+}
+
+html.reveal [data-reveal].in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms var(--ease-out) calc(var(--i, 0) * 90ms),
+    transform 1100ms var(--spring) calc(var(--i, 0) * 90ms);
+}
+
+html.reveal [data-reveal].in.settled {
+  transition:
+    opacity 300ms var(--ease-out),
+    transform 650ms var(--spring),
+    border-color 150ms ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (min-width: 768px) {
+  html:not([data-motion="reduce"]) {
+    scroll-behavior: auto;
+  }
+}
+
+/* Card and step titles at the headline size. */
+.card-text h3,
+.step strong {
+  font-size: var(--font-size-headline);
+  letter-spacing: var(--font-tracking-headline);
+  line-height: 1.1;
+}
+
+/* Larger small text, so the subtext reads at a distance. */
+.caption {
+  font-size: var(--font-size-body);
+}

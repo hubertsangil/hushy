@@ -1,0 +1,695 @@
+/* The sample window of the first panel: the app's Simple view at the app's own size (960 by 700), taken
+   rule for rule from ui/app.css and scaled by hero.ts. Only what the Simple view uses is here, and every
+   rule sits under .appwin so the site's own classes (.mesh, .pad, .card) keep their meaning elsewhere. */
+
+.app-frame {
+  --k: 0.85;
+  position: relative;
+  aspect-ratio: 960 / 700;
+  text-align: left;
+}
+
+.appwin {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  flex-direction: column;
+  width: 960px;
+  height: 700px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  /* No hairline: a thick bezel of the surface color sets the window off the page. */
+  box-shadow: 0 0 0 12px var(--bg-surface);
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  transform: scale(var(--k));
+  transform-origin: top left;
+
+  button {
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+  }
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Title bar. */
+  .title-bar {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-bottom: var(--border-thin) solid var(--border-subtle);
+    pointer-events: none;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .lockup {
+    display: block;
+    width: auto;
+    height: 28px;
+  }
+
+  .window-buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+  }
+
+  .segmented {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    width: 216px;
+    height: 36px;
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    transform: translateX(-50%);
+  }
+
+  .segmented button {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    border-radius: 4px;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    color: var(--action-text);
+  }
+
+  .segmented::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    border-radius: 4px;
+    background: var(--action-bg);
+  }
+
+  /* The Simple view: the mesh over its status, between the input and output meters. */
+  .simple {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--space-4);
+    padding-top: 42px;
+    container-type: size;
+  }
+
+  .simple .meter,
+  .simple .fader {
+    --track: calc(100cqh - 170px);
+  }
+
+  .meter,
+  .fader {
+    --track: 340px;
+    position: relative;
+    width: 64px;
+    height: calc(var(--track) + 51px);
+    text-align: center;
+  }
+
+  #hero-in,
+  #hero-out,
+  #hero-gain {
+    position: absolute;
+    top: 58px;
+  }
+
+  #hero-in {
+    left: 52px;
+  }
+
+  #hero-gain {
+    left: 132px;
+  }
+
+  #hero-out {
+    right: 52px;
+  }
+
+  .meter-name,
+  .fader-name {
+    display: block;
+    color: var(--text-secondary);
+  }
+
+  .meter-track {
+    position: absolute;
+    top: 24px;
+    left: 28px;
+    width: 8px;
+    height: var(--track);
+    border-radius: var(--radius-sm);
+    background: var(--meter-track);
+  }
+
+  .meter-level,
+  .meter-peak {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: var(--meter-fill);
+  }
+
+  .meter-level {
+    border-radius: var(--radius-sm);
+  }
+
+  .meter-peak {
+    height: 2px;
+  }
+
+  .meter-scale {
+    position: absolute;
+    top: 24px;
+    left: 48px;
+    height: var(--track);
+    color: var(--text-secondary);
+    text-align: left;
+  }
+
+  .meter-scale span {
+    position: absolute;
+    left: 0;
+    white-space: nowrap;
+  }
+
+  .meter-scale span:nth-child(1) {
+    top: 0;
+  }
+
+  .meter-scale span:nth-child(2) {
+    top: calc(var(--track) / 2 - 6px);
+  }
+
+  .meter-scale span:nth-child(3) {
+    top: calc(var(--track) - 14px);
+  }
+
+  .meter-reading {
+    position: absolute;
+    top: calc(var(--track) + 34px);
+    left: 0;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clip-box {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 17px);
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--action-bg);
+    color: var(--action-text);
+    transform-origin: left center;
+    animation: clip-in 200ms var(--ease-out);
+  }
+
+  .clip-box::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    right: calc(100% - 1px);
+    width: 13px;
+    height: 12px;
+    background: var(--action-bg);
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+
+  .meter:has(.meter-scale) .clip-box {
+    right: calc(100% + 17px);
+    left: auto;
+    transform-origin: right center;
+  }
+
+  .meter:has(.meter-scale) .clip-box::before {
+    right: auto;
+    left: calc(100% - 1px);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .clip-box[hidden] {
+    display: none;
+  }
+
+  .meter.clipping .meter-track {
+    outline: var(--border-thick) solid var(--action-bg);
+    outline-offset: 3px;
+  }
+
+  .fader-track {
+    position: absolute;
+    z-index: 1;
+    top: 24px;
+    left: 30px;
+    width: 4px;
+    height: var(--track);
+    border-radius: 2px;
+    background: var(--meter-track);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .fader-track:active {
+    cursor: grabbing;
+  }
+
+  .fader-track::before {
+    content: "";
+    position: absolute;
+    inset: -7px -16px;
+  }
+
+  .fader-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    border-radius: 2px;
+    background: var(--meter-fill);
+    pointer-events: none;
+  }
+
+  .fader-thumb {
+    position: absolute;
+    bottom: calc(var(--at) * 100% - 7px);
+    left: -12px;
+    width: 28px;
+    height: 14px;
+    border-radius: var(--radius-sm);
+    background: var(--meter-fill);
+    transition: transform 500ms var(--spring);
+  }
+
+  .fader-thumb::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: 16px;
+    height: 2px;
+    background: var(--action-text);
+  }
+
+  .fader-track:active .fader-thumb {
+    transform: scale(1.15);
+  }
+
+  .fader-track.pointing:focus-visible {
+    outline: none;
+  }
+
+  .fader-tick {
+    position: absolute;
+    z-index: 0;
+    top: calc(24px + (1 - var(--at)) * var(--track) - 0.5px);
+    left: 20px;
+    width: 24px;
+    height: 1px;
+    background: var(--border-strong);
+    color: var(--text-secondary);
+    pointer-events: none;
+    text-indent: 32px;
+    white-space: nowrap;
+    line-height: 0;
+  }
+
+  .fader-value,
+  .fader-input {
+    position: absolute;
+    top: calc(var(--track) + 34px);
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fader-input {
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    font-family: var(--font-family-sans);
+    user-select: text;
+  }
+
+  .fader.off .fader-fill,
+  .fader.off .fader-thumb {
+    background: var(--text-disabled);
+  }
+
+  @media (hover: hover) {
+    .fader-track:hover .fader-thumb,
+    .fader-track:focus-visible .fader-thumb {
+      transform: scale(1.08);
+    }
+
+    .fader-value:hover {
+      color: var(--text-primary);
+      cursor: text;
+    }
+  }
+
+  .hero {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4) 0;
+    --mesh: clamp(300px, calc(100cqh - 84px - 136px - 32px), 460px);
+  }
+
+  .mesh {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--mesh);
+    height: var(--mesh);
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    color: var(--text-disabled);
+    transition: transform 650ms var(--spring);
+  }
+
+  .mesh:active {
+    transform: scale(0.9, 0.86);
+    transition-duration: 90ms;
+  }
+
+  .mesh.lit {
+    color: var(--text-primary);
+  }
+
+  .mesh svg {
+    grid-area: 1 / 1;
+    width: 89.7%;
+    height: 89.7%;
+    fill: currentColor;
+  }
+
+  .mesh .dots {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  .mesh.muted .dots {
+    transform: scale(0.94);
+  }
+
+  .mesh .ring {
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+    color: inherit;
+    transition: color 150ms ease;
+  }
+
+  .mesh.lit .ring {
+    transition-duration: 250ms;
+  }
+
+  .mesh.lit .ring:nth-child(2) {
+    transition-delay: 40ms;
+  }
+
+  .mesh.lit .ring:nth-child(3) {
+    transition-delay: 70ms;
+  }
+
+  .mesh.lit .ring:nth-child(4) {
+    transition-delay: 90ms;
+  }
+
+  .mesh .dots circle {
+    stroke: currentColor;
+    stroke-width: 0;
+    transition:
+      fill-opacity 200ms var(--ease-out),
+      stroke-width 200ms var(--ease-out);
+  }
+
+  .mesh.bypass .dots circle {
+    fill-opacity: 0;
+    stroke-width: 3;
+  }
+
+  .mesh .slash {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: var(--text-primary);
+    stroke-width: 8;
+    stroke-linecap: round;
+    opacity: 0;
+    transition: opacity 0s 150ms;
+  }
+
+  .mesh .slash path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 150ms var(--ease-out);
+  }
+
+  .mesh.muted .slash {
+    opacity: 1;
+    transition: none;
+  }
+
+  .mesh.muted .slash path {
+    stroke-dashoffset: 0;
+    transition-duration: 200ms;
+  }
+
+  .slash .slash-halo {
+    stroke: var(--bg-surface);
+    stroke-width: 20;
+  }
+
+  .status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 114px;
+    margin-top: 22px;
+    text-align: center;
+  }
+
+  .status p {
+    max-width: 600px;
+    color: var(--text-secondary);
+  }
+
+  .status-preset {
+    margin-top: 10px;
+  }
+
+  .status-preset .dropdown {
+    width: auto;
+  }
+
+  .status-preset .dropdown-button {
+    width: auto;
+    height: 32px;
+    padding: 0 var(--space-3);
+  }
+
+  .status-preset .dropdown-text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .status-preset .dropdown-text .type-label {
+    max-width: 160px;
+  }
+
+  .bottom-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+    height: 84px;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+  }
+
+  .dropdown {
+    position: relative;
+    width: 240px;
+    pointer-events: none;
+  }
+
+  .dropdown-button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: var(--size-control-md);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+  }
+
+  .dropdown-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .dropdown-text .type-caption {
+    color: var(--text-secondary);
+    line-height: 1.2;
+  }
+
+  .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dropdown .icon {
+    flex: none;
+    color: var(--text-secondary);
+  }
+
+  .switches {
+    display: flex;
+    gap: var(--space-4);
+    margin-left: auto;
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--size-control-md);
+    padding: 0 var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      transform 520ms var(--spring);
+  }
+
+  .button.primary {
+    background: var(--action-bg);
+    color: var(--action-text);
+  }
+
+  .switch {
+    gap: var(--space-2);
+    width: 112px;
+    padding: 0;
+  }
+
+  .switch:not(.primary) .mic-off {
+    display: none;
+  }
+
+  .button:active {
+    transform: scale(1.05, 0.86);
+    background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-press));
+    transition-duration: 0ms, 0ms, 90ms;
+  }
+
+  .button.primary:active {
+    background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-press));
+  }
+
+  @media (hover: hover) {
+    .button:not(.primary):hover {
+      background-color: color-mix(in srgb, var(--bg-raised), var(--text-primary) var(--state-hover));
+    }
+
+    .button.primary:hover {
+      background-color: color-mix(in srgb, var(--action-bg), var(--action-text) var(--state-hover));
+    }
+  }
+}
+
+@keyframes clip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* Reduce motion, as the app does it: the mesh stays still, and states change by fading alone. */
+:root[data-motion="reduce"] .appwin {
+  .mesh,
+  .mesh .dots {
+    transform: none;
+    transition: none;
+  }
+
+  .mesh .slash {
+    transition: opacity 150ms ease;
+  }
+
+  .mesh .slash path {
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+
+  .clip-box {
+    animation: none;
+  }
+
+  .button,
+  .button:active,
+  .fader-thumb {
+    transform: none;
+    transition: background-color 150ms ease;
+  }
+}
