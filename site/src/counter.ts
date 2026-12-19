@@ -2,23 +2,23 @@ import { odometer } from "./odometer";
 
 /** The address of the counter server (worker/). Without one, there is no counter on the page. */
 const SERVER: string = import.meta.env.VITE_COUNTER_URL ?? "";
-/** The most the server takes at once, and how long presses are gathered before they are sent. */
+/** The most the server takes at once, and how long clicks are gathered before they are sent. */
 const MOST_AT_ONCE = 20;
 const GATHER = 3000;
-/** What counts as an interaction: a press on a button or a link of the page, or a grab of the pad or the fader. */
-const PRESSED = "button, a[data-panel-link], a[data-download]";
-const GRABBED = "#demo-pad, #hero-gain";
+/** What counts: a click on a microphone mesh, which turns noise cancelling on or off. Nothing else does. */
+const MESHES = "#hero-mesh, #demo-mesh";
 
 /**
- * The number in the navigation bar: every interaction with the page, by all visitors together. A press
- * shows at once and is sent with the next few. Only the number of presses is sent, nothing about which.
+ * The number in the navigation bar: the clicks on the microphone meshes, by all visitors together. A click
+ * shows at once and is sent with the next few. Only the number of clicks is sent.
  */
 export async function counter() {
   const tally = document.querySelector<HTMLElement>("#tally");
   if (!tally || !SERVER) return;
   const roll = odometer(tally.querySelector<HTMLElement>("[data-total]")!);
+  const unit = tally.querySelector<HTMLElement>("[data-unit]")!;
   let total: number | null = null; // not known yet
-  let waiting = 0; // pressed here, not sent yet
+  let waiting = 0; // clicked here, not sent yet
   let sending = 0;
   let timer = 0;
 
@@ -27,7 +27,8 @@ export async function counter() {
     const value = total + waiting + sending;
     roll(value, !tally.hidden);
     tally.hidden = false;
-    tally.setAttribute("aria-label", `${value.toLocaleString("en")} interactions with this page, by all visitors`);
+    unit.textContent = value === 1 ? "moment of quiet" : "moments of quiet";
+    tally.setAttribute("aria-label", `${value.toLocaleString("en")} ${value === 1 ? "click" : "clicks"} on the microphone mesh, by all visitors`);
   };
 
   /** Asks the server, or adds `n`. Leaves the number as it was when the server does not answer. */
@@ -61,10 +62,8 @@ export async function counter() {
     show();
     timer ||= window.setTimeout(send, GATHER);
   };
-  const on = (event: Event, selector: string) => event.target instanceof Element && event.target.closest(selector);
-  document.addEventListener("click", (event) => on(event, PRESSED) && !on(event, GRABBED) && count(), { capture: true });
-  document.addEventListener("pointerdown", (event) => on(event, GRABBED) && count(), { capture: true });
-  // The last presses, when the visitor leaves.
+  for (const mesh of document.querySelectorAll(MESHES)) mesh.addEventListener("click", count);
+  // The last clicks, when the visitor leaves.
   addEventListener("pagehide", () => {
     if (waiting) navigator.sendBeacon(SERVER, String(Math.min(waiting, MOST_AT_ONCE)));
     waiting = 0;

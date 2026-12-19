@@ -1,4 +1,4 @@
-// The website's shared counter: one number, the interactions of all visitors together.
+// The website's shared counter: one number, the clicks on the microphone mesh by all visitors together.
 //   GET  /   -> {"total": 1234}
 //   POST /   with a whole number from 1 to 20 as the body adds it, and answers with the new total.
 // Only the number is stored. A visitor's IP address is held in memory for the rate limit, and is gone
