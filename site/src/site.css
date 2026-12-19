@@ -202,7 +202,7 @@ svg {
   width: auto;
 }
 
-/* Every interaction with the page, by all visitors (counter.ts). */
+/* The clicks on the microphone meshes, by all visitors (counter.ts). */
 .tally {
   display: flex;
   line-height: 20px;
