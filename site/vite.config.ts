@@ -35,6 +35,37 @@ function partials(): Plugin {
   };
 }
 
+/** Where the site is published. Link previews need whole addresses. */
+const SITE = "https://hushy-app.github.io/hushy/";
+
+/** What apps show for a link to a page: its own title and description, and the picture with its size. */
+function previews(): Plugin {
+  const tag = (name: string, content: string) => ({ tag: "meta", attrs: { [name.startsWith("twitter") ? "name" : "property"]: name, content }, injectTo: "head" as const });
+  return {
+    name: "hushy-previews",
+    transformIndexHtml(html, { path }) {
+      const file = path.split("/").pop()!;
+      if (file === "404.html") return;
+      const title = /<title>(.*?)<\/title>/.exec(html)![1];
+      const description = /<meta name="description" content="(.*?)"/.exec(html)?.[1] ?? "Hushy removes noise from your microphone. Every app hears the clean voice.";
+      return [
+        tag("og:site_name", "Hushy"),
+        tag("og:type", "website"),
+        tag("og:title", title),
+        tag("og:description", description),
+        tag("og:url", SITE + (file === "index.html" ? "" : file)),
+        tag("og:image", `${SITE}social-preview.png`),
+        tag("og:image:type", "image/png"),
+        tag("og:image:width", "1280"),
+        tag("og:image:height", "640"),
+        tag("og:image:alt", "The Hushy logo. Microphone setup made simple. Built for Windows and macOS."),
+        tag("twitter:card", "summary_large_image"),
+        tag("twitter:image", `${SITE}social-preview.png`),
+      ];
+    },
+  };
+}
+
 /**
  * Puts a content security policy in every built page: scripts, styles, fonts and sounds only from the site
  * itself, and requests only to the site and the GitHub API. GitHub Pages cannot send headers, so it is a
@@ -77,7 +108,7 @@ export default defineConfig({
   root: here("."),
   base: "/hushy/",
   clearScreen: false,
-  plugins: [partials(), policy()],
+  plugins: [partials(), previews(), policy()],
   server: { port: 1421, strictPort: true },
   build: {
     outDir: here("../dist-site"),
