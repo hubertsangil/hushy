@@ -17,6 +17,7 @@ export async function counter() {
   const tally = document.querySelector<HTMLElement>("#tally");
   if (!tally || !SERVER) return;
   const roll = odometer(tally.querySelector<HTMLElement>("[data-total]")!);
+  const unit = tally.querySelector<HTMLElement>("[data-unit]")!;
   let total: number | null = null; // not known yet
   let waiting = 0; // pressed here, not sent yet
   let sending = 0;
@@ -27,7 +28,8 @@ export async function counter() {
     const value = total + waiting + sending;
     roll(value, !tally.hidden);
     tally.hidden = false;
-    tally.setAttribute("aria-label", `${value.toLocaleString("en")} interactions with this page, by all visitors`);
+    unit.textContent = value === 1 ? "moment of quiet" : "moments of quiet";
+    tally.setAttribute("aria-label", `${value.toLocaleString("en")} ${value === 1 ? "interaction" : "interactions"} with this page, by all visitors`);
   };
 
   /** Asks the server, or adds `n`. Leaves the number as it was when the server does not answer. */
