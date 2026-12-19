@@ -3,7 +3,7 @@
 ## Report a problem
 
 Please report a security problem in private, not in a public issue. Use GitHub's
-[private vulnerability reporting](https://github.com/hubertsangil/hushy/security/advisories/new)
+[private vulnerability reporting](https://github.com/hushy-app/hushy/security/advisories/new)
 for this repository: choose **Report a vulnerability** on the Security tab.
 
 Say which version you use, what you did, and what happened. You can expect an answer within a week. Hushy is
@@ -25,5 +25,5 @@ Only the newest release. Hushy is version 0.x, and there is no updater yet: to g
 ## Checking a download
 
 Release files are listed in `SHA256SUMS.txt`, and builds by GitHub Actions carry a build attestation:
-`gh attestation verify <file> --repo hubertsangil/hushy`. Releases are not signed with a paid code-signing
+`gh attestation verify <file> --repo hushy-app/hushy`. Releases are not signed with a paid code-signing
 certificate yet, so Windows SmartScreen and macOS Gatekeeper warn on first run.
