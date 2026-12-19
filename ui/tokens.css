@@ -44,6 +44,17 @@
   --font-tracking-headline: -1.68px;
   --font-size-display: 40px;
   --font-tracking-display: -2.8px;
+  /* Website scale. Added in the Penpot file for the site; the app does not use these. */
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --radius-xl: 24px;
+  --size-nav: 56px;
+  --font-size-hero-sm: 80px;
+  --font-tracking-hero-sm: -5.6px;
+  --font-size-hero: 120px;
+  --font-tracking-hero: -8.4px;
+  --font-size-lede: 28px;
 }
 
 :root,
@@ -154,4 +165,20 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--font-tracking-display);
   line-height: 1.05;
+}
+
+.type-hero-sm {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-hero-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--font-tracking-hero-sm);
+  line-height: 1.05;
+}
+
+.type-hero {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-hero);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--font-tracking-hero);
+  line-height: 1.02;
 }

@@ -17,9 +17,21 @@ const buffers = new Map<string, AudioBuffer>();
 const voices: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
 
 /** Sound is on unless turned off. For now: `hushySound(false)` in the console. */
-export const soundOn = () => localStorage.getItem(KEY) !== "off";
+let chosen: string | null = null; // used when the browser blocks storage
+export function soundOn() {
+  try {
+    return (localStorage.getItem(KEY) ?? chosen) !== "off";
+  } catch {
+    return chosen !== "off";
+  }
+}
 export function setSound(on: boolean) {
-  localStorage.setItem(KEY, on ? "on" : "off");
+  chosen = on ? "on" : "off";
+  try {
+    localStorage.setItem(KEY, chosen);
+  } catch {
+    /* the choice lasts until the page closes */
+  }
 }
 (window as unknown as { hushySound: (on: boolean) => void }).hushySound = setSound;
 
@@ -32,7 +44,7 @@ function start() {
   void Promise.all(
     NAMES.map(async (name) => {
       try {
-        const data = await (await fetch(`/sounds/${name}.wav`)).arrayBuffer();
+        const data = await (await fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}sounds/${name}.wav`)).arrayBuffer();
         buffers.set(name, await context!.decodeAudioData(data));
       } catch {
         /* a missing file is a silent sound */

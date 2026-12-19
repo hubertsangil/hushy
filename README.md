@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hubertsangil/hushy/releases"><img src="https://img.shields.io/badge/download-Windows%20%7C%20macOS-F2F2F2?style=for-the-badge&labelColor=111111" alt="Download Hushy for Windows or macOS" /></a>
+  <a href="https://github.com/hushy-app/hushy/releases"><img src="https://img.shields.io/badge/download-Windows%20%7C%20macOS-F2F2F2?style=for-the-badge&labelColor=111111" alt="Download Hushy for Windows or macOS" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-F2F2F2?style=for-the-badge&labelColor=111111" alt="MIT license" /></a>
-  <a href="https://github.com/hubertsangil/hushy/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/hubertsangil/hushy/checks.yml?branch=main&style=for-the-badge&label=checks&labelColor=111111" alt="Status of the checks on the main branch" /></a>
+  <a href="https://github.com/hushy-app/hushy/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/hushy-app/hushy/checks.yml?branch=main&style=for-the-badge&label=checks&labelColor=111111" alt="Status of the checks on the main branch" /></a>
   <a href="#privacy"><img src="https://img.shields.io/badge/privacy-no%20telemetry-F2F2F2?style=for-the-badge&labelColor=111111" alt="Hushy sends no audio and no data to a server" /></a>
 </p>
 
@@ -21,7 +21,7 @@
 
 Hushy cleans up your microphone and sends the result to every app that listens. You set it up one time. Your calls, streams and recordings then all use the same clean voice.
 
-[Download Hushy](https://github.com/hubertsangil/hushy/releases) for Windows 11 or for macOS on Apple silicon. Hushy is early software (version 0.1). Use [Issues](https://github.com/hubertsangil/hushy/issues) to report a problem.
+[Download Hushy](https://github.com/hushy-app/hushy/releases) for Windows 11 or for macOS on Apple silicon. Hushy is early software (version 0.1). Use [Issues](https://github.com/hushy-app/hushy/issues) to report a problem.
 
 ## Why I built Hushy
 
@@ -76,7 +76,7 @@ The tray icon shows the state of Hushy: on, muted, bypassed or in error. The win
 
 ## Install
 
-Download the installer for your system from [Releases](https://github.com/hubertsangil/hushy/releases).
+Download the installer for your system from [Releases](https://github.com/hushy-app/hushy/releases).
 
 The builds do not have a paid signing certificate yet. Your system shows a warning the first time. [Check the download](#check-a-download) first. Then follow the steps for your system.
 
@@ -118,7 +118,7 @@ shasum -a 256 Hushy_0.1.0_aarch64.dmg
 Releases that GitHub Actions builds also have a build attestation. Use the [GitHub CLI](https://cli.github.com/) to check it:
 
 ```sh
-gh attestation verify <file> --repo hubertsangil/hushy
+gh attestation verify <file> --repo hushy-app/hushy
 ```
 
 ## Privacy

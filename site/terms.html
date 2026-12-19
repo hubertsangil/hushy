@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terms of service · Hushy</title>
+    <meta name="description" content="The terms for using Hushy and this website." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      try {
+        var d = document.documentElement;
+        var t = localStorage.getItem("hushy.theme");
+        d.dataset.theme = (t === "light" || t === "dark") && t || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) d.dataset.motion = "reduce";
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="legal">
+    <!--@nav-->
+    <main class="doc">
+      <header class="doc-head">
+        <h1 class="type-hero-sm">Terms of service</h1>
+        <p class="caption">Effective 19 December 2026</p>
+      </header>
+      <div class="doc-body">
+        <section>
+          <h2 class="type-title">The licence</h2>
+          <p>Hushy is free software under the <a href="https://github.com/hushy-app/hushy/blob/main/LICENSE" rel="noopener">MIT licence</a>. You can use, copy, change and share it under the terms of that licence.</p>
+        </section>
+        <section>
+          <h2 class="type-title">No warranty</h2>
+          <p>Hushy is early software (version 0.1). Hushy and this website are provided as they are, with no warranty. The authors are not liable for any loss that comes from their use. The licence text has the full terms.</p>
+        </section>
+        <section>
+          <h2 class="type-title">Other software</h2>
+          <p>          <ul>
+            <li>Hushy uses <a href="https://github.com/xiph/rnnoise" rel="noopener">RNNoise</a> for noise cancelling, and <a href="https://tauri.app/" rel="noopener">Tauri</a> for the app shell. Each has its own licence. See <a href="./licenses.html">Licences</a>.</li>
+            <li><strong>Windows:</strong> the installer includes the unchanged <a href="https://vb-audio.com/Cable/" rel="noopener">VB-CABLE</a> package by VB-Audio and installs it only if you agree. VB-CABLE is donationware. A company or other organisation can need a paid licence. Read the <a href="https://vb-audio.com/Services/licensing.htm" rel="noopener">VB-Audio licence page</a>.</li>
+            <li><strong>macOS:</strong> Hushy uses <a href="https://github.com/ExistentialAudio/BlackHole" rel="noopener">BlackHole</a> by Existential Audio (GPL-3.0). Hushy does not include or install BlackHole. You install it yourself.</li>
+            <li>VB-Audio and Existential Audio do not make, support or endorse Hushy.</li>
+          </ul>
+</p>
+        </section>
+        <section>
+          <h2 class="type-title">Name and logo</h2>
+          <p>The name Hushy and the Hushy mark belong to the project. You can link to this website and say that you use Hushy. Do not say that the project endorses you or your product.</p>
+        </section>
+        <section>
+          <h2 class="type-title">Changes</h2>
+          <p>The project can change these terms. The date at the top shows the last change. The history is in the <a href="https://github.com/hushy-app/hushy" rel="noopener">GitHub repository</a>.</p>
+        </section>
+        <section>
+          <h2 class="type-title">Contact</h2>
+          <p>Open an issue on the <a href="https://github.com/hushy-app/hushy/issues" rel="noopener">GitHub repository</a>.</p>
+        </section>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

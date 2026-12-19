@@ -260,7 +260,7 @@ fn open_cable_download() -> Result<(), String> {
 }
 
 /// The project page, which the app's About links to.
-const PROJECT_PAGE: &str = "https://github.com/hubertsangil/hushy";
+const PROJECT_PAGE: &str = "https://github.com/hushy-app/hushy";
 
 /// Opens the project page in the browser.
 #[tauri::command]

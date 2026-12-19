@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hushy: Microphone setup made simple</title>
+    <meta name="description" content="Hushy removes noise from your microphone and sends the clean voice to every app. Free for Windows and macOS." />
+    <meta property="og:title" content="Hushy: Microphone setup made simple" />
+    <meta property="og:description" content="Hushy removes noise from your microphone. Every app hears the clean voice." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/social-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      try {
+        var d = document.documentElement;
+        var t = localStorage.getItem("hushy.theme");
+        d.dataset.theme = (t === "light" || t === "dark") && t || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) d.dataset.motion = "reduce";
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="home">
+    <!--@nav-->
+    <main>
+      <div class="track" id="track">
+        <div class="pin">
+          <div class="rail" id="rail">
+            <section class="panel" id="intro" aria-labelledby="intro-title">
+              <div class="panel-inner intro">
+                <div class="intro-copy">
+                  <h1 id="intro-title" class="type-hero-sm" data-reveal>Microphone setup made simple</h1>
+                  <p class="lede" data-reveal>Hushy removes noise from your microphone. Every app hears the clean voice.</p>
+                  <div class="actions" data-reveal>
+                    <a class="pill primary xl" href="https://github.com/hushy-app/hushy/releases" data-os="windows" data-download="windows">Download for Windows</a>
+                    <a class="pill xl" href="https://github.com/hushy-app/hushy/releases" data-os="macos" data-download="macos">Download for macOS</a>
+                  </div>
+                  <p class="caption" data-reveal>Free. Version <span data-version>0.1</span>.</p>
+                </div>
+                <div class="app-frame" data-reveal>
+                  <div class="appwin" id="hero-app" role="group" aria-label="A copy of the Hushy window. Click the mesh, Mute or Bypass to try. It does not change your microphone.">
+                    <header class="title-bar" aria-hidden="true">
+                      <div class="brand"><!--@lockup--></div>
+                      <div class="segmented" role="presentation">
+                        <button type="button" class="type-label" tabindex="-1" aria-pressed="true">Simple</button>
+                        <button type="button" class="type-label" tabindex="-1" aria-pressed="false">Advanced</button>
+                      </div>
+                      <div class="window-buttons">
+                        <span class="icon-button"><svg class="icon" viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" /><rect x="2" y="9.5" width="3" height="4.5" rx="1" /><rect x="11" y="9.5" width="3" height="4.5" rx="1" /></svg></span>
+                        <span class="icon-button"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></svg></span>
+                        <span class="icon-button"><svg class="icon" viewBox="0 0 16 16"><path d="M3.5 8h9" /></svg></span>
+                        <span class="icon-button"><svg class="icon" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" /></svg></span>
+                      </div>
+                    </header>
+                    <main class="simple">
+                      <div id="hero-in"></div>
+                      <div id="hero-gain"></div>
+                      <div id="hero-out"></div>
+                      <section class="hero">
+                        <button type="button" id="hero-mesh" class="mesh lit" data-sound="off" aria-label="Noise cancellation" aria-pressed="true"><!--@mesh--><!--@slash--></button>
+                        <div class="status" aria-live="polite">
+                          <h2 id="hero-title" class="type-headline"></h2>
+                          <p id="hero-detail" class="type-body"></p>
+                          <div class="status-preset" aria-hidden="true"><div class="dropdown"><span class="dropdown-button"><span class="dropdown-text"><span class="type-caption">Preset</span><span class="type-label truncate">Default</span></span><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span></div></div>
+                        </div>
+                      </section>
+                      <div class="bottom-bar">
+                        <div class="dropdown" aria-hidden="true"><span class="dropdown-button"><span class="dropdown-text"><span class="type-caption">Microphone</span><span class="type-label truncate">USB Microphone</span></span><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span></div>
+                        <div class="dropdown" aria-hidden="true"><span class="dropdown-button"><span class="dropdown-text"><span class="type-caption">Output device</span><span class="type-label truncate">CABLE Input (VB-Audio)</span></span><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span></div>
+                        <div class="switches">
+                          <button type="button" id="hero-mute" class="button switch type-label" data-sound="off" aria-pressed="false">
+                            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="6" y="1.5" width="4" height="8.5" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/><path class="mic-off" d="m2.5 2 11 12"/></svg>
+                            <span>Mute</span>
+                          </button>
+                          <button type="button" id="hero-bypass" class="button switch type-label" data-sound="off" aria-pressed="false">
+                            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12h2c4 0 4-8 8-8h2M11.5 1.5 14 4l-2.5 2.5"/></svg>
+                            <span>Bypass</span>
+                          </button>
+                        </div>
+                      </div>
+                    </main>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" id="features" aria-label="Features">
+              <div class="panel-inner">
+                <div class="grid">
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="noise" data-poster="100" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Noise cancelling</h3><p>Hushy removes fan and keyboard noise.</p></div>
+                  </article>
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="pad" data-poster="40" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Voice pad</h3><p>Drag to make your voice warm or bright.</p></div>
+                  </article>
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="presets" data-poster="50" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Presets</h3><p>Save your settings for each microphone.</p></div>
+                  </article>
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="clip" data-poster="110" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Test clip</h3><p>Record 30 seconds. Hear what others hear.</p></div>
+                  </article>
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="hotkeys" data-poster="60" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Hotkeys</h3><p>Press a key to mute or bypass.</p></div>
+                  </article>
+                  <article class="card" data-reveal>
+                    <div class="stage lottie" data-lottie="private" data-poster="40" aria-hidden="true"></div>
+                    <div class="card-text"><h3 class="type-title">Private</h3><p>Your voice stays on your computer.</p></div>
+                  </article>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" id="how" aria-labelledby="how-title">
+              <div class="panel-inner" data-how>
+                <h2 id="how-title" class="type-hero-sm" data-reveal>Set up one time</h2>
+                <div class="how-stage" data-reveal>
+                  <div class="lottie" data-lottie-how aria-hidden="true"></div>
+                  <ul class="how-labels" aria-hidden="true">
+                    <li style="--x: 12.5%">Microphone</li>
+                    <li style="--x: 37.5%">Hushy</li>
+                    <li style="--x: 62.5%">Cable</li>
+                    <li style="--x: 87.5%">Apps</li>
+                  </ul>
+                </div>
+                <ol class="steps">
+                  <li data-reveal><button type="button" class="step" data-step="0"><span class="step-bar"><i></i></span><strong class="type-title">Pick your microphone</strong><span>Speak. The meter moves.</span></button></li>
+                  <li data-reveal><button type="button" class="step" data-step="1"><span class="step-bar"><i></i></span><strong class="type-title">Add the cable</strong><span>Hushy installs VB-CABLE. On Mac, you install BlackHole.</span></button></li>
+                  <li data-reveal><button type="button" class="step" data-step="2"><span class="step-bar"><i></i></span><strong class="type-title">Start</strong><span>Every app hears Hushy.</span></button></li>
+                </ol>
+              </div>
+            </section>
+
+            <section class="panel" id="try" aria-labelledby="try-title">
+              <div class="panel-inner" data-demo>
+                <div class="heading" data-reveal>
+                  <h2 id="try-title" class="type-hero-sm">Hear the difference</h2>
+                  <p class="lede">Press play. Click the mesh. Drag the pad.</p>
+                </div>
+                <div class="demo" data-reveal>
+                  <section class="demo-card demo-listen" aria-label="Listen">
+                    <button type="button" id="demo-mesh" class="mesh" data-sound="off" aria-pressed="false" aria-label="Noise cancelling"><!--@mesh--></button>
+                    <p class="type-headline" id="demo-status" aria-live="polite">Noise cancelling off</p>
+                    <div class="demo-controls">
+                      <button type="button" class="pill primary xl" id="demo-play" data-sound="off">Play</button>
+                      <button type="button" class="icon-btn xl" id="demo-mute" aria-pressed="false" aria-label="Mute the demo" data-sound="off">
+                        <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+                        <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+                      </button>
+                    </div>
+                    <div class="level" role="meter" aria-label="Output level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><i id="demo-meter"></i></div>
+                  </section>
+                  <section class="demo-card demo-shape" aria-label="Voice pad">
+                    <div class="pad" id="demo-pad" tabindex="0" role="group" aria-label="Voice pad. Drag, or use the arrow keys, to change tone and room.">
+                      <svg viewBox="0 0 496 288" aria-hidden="true"></svg>
+                      <span class="pad-word" style="left: 16px; top: 50%; translate: 0 -50%">Warm</span>
+                      <span class="pad-word" style="right: 16px; top: 50%; translate: 0 -50%">Bright</span>
+                      <span class="pad-word" style="left: 50%; top: 14px; translate: -50% 0">Room</span>
+                      <span class="pad-thumb" aria-hidden="true"></span>
+                    </div>
+                    <div class="spots" role="group" aria-label="Quick starts">
+                      <button type="button" class="pill xl" data-spot="0,0" data-sound="off">Natural</button>
+                      <button type="button" class="pill xl" data-spot="-50,0" data-sound="off">Warm</button>
+                      <button type="button" class="pill xl" data-spot="50,0" data-sound="off">Clear</button>
+                      <button type="button" class="pill xl" data-spot="-25,35" data-sound="off">Studio</button>
+                    </div>
+                  </section>
+                </div>
+                <p class="caption" data-reveal>A real recording, cleaned with RNNoise, the same noise removal as in the app.</p>
+              </div>
+            </section>
+
+            <section class="panel" id="download" aria-labelledby="download-title">
+              <div class="panel-inner download">
+                <div class="heading" data-reveal>
+                  <h2 id="download-title" class="type-hero-sm">Try Hushy for free</h2>
+                  <p class="lede">Open source. MIT licence. No account.</p>
+                </div>
+                <div class="downloads">
+                  <div class="download-option" data-reveal>
+                    <a class="pill primary cta" href="https://github.com/hushy-app/hushy/releases" data-os="windows" data-download="windows">
+                      <span class="cta-title">Download for Windows</span>
+                      <span class="cta-detail">Windows 11 · x64</span>
+                    </a>
+                    <p>Windows shows a warning. Select More info, then Run anyway.</p>
+                  </div>
+                  <div class="download-option" data-reveal>
+                    <a class="pill cta" href="https://github.com/hushy-app/hushy/releases" data-os="macos" data-download="macos">
+                      <span class="cta-title">Download for macOS</span>
+                      <span class="cta-detail">Apple silicon</span>
+                    </a>
+                    <p>macOS shows a warning. Select Open Anyway in Privacy &amp; Security.</p>
+                  </div>
+                </div>
+                <p class="caption" data-reveal>Builds are not signed yet. Check the SHA256 on the <a href="https://github.com/hushy-app/hushy/releases" rel="noopener">release page</a>.</p>
+              </div>
+              <!--@footer-->
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
